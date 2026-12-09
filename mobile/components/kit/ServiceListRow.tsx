@@ -9,14 +9,14 @@ import { serviceDisplayRating } from '@/lib/ratings';
 import { formatRupeeFull } from '@/components/kit/format';
 import type { Service } from '@/types/api';
 import { colors, fonts, radii, typeScale, ui } from '@/constants/theme';
-import { serviceStartPrice } from '@/lib/serviceDisplay';
+import { isPerSqftService, serviceStartPrice } from '@/lib/serviceDisplay';
 import { useCustomerUiCopy } from '@/lib/customer-ui-copy';
 
 const THUMB = 100;
 
-/** "₹699", or "₹30 / sq ft" for the per-area services (bird, silo). Pass the copy on customer screens. */
+/** "₹699", or "₹30 / sq ft" for the per-area services (bird, silo, pre/post-construction termite). Pass the copy on customer screens. */
 export function servicePriceLabel(service: Service, copy: { servicePerSqFt: string } = DEFAULT_CUSTOMER_UI_COPY): string {
-  if (service.basePrice <= 50 && (service.serviceTypes?.includes('bird') || service.serviceTypes?.includes('silo'))) {
+  if (isPerSqftService(service)) {
     return fillCopy(copy.servicePerSqFt, { price: formatRupeeFull(service.basePrice) });
   }
   return formatRupeeFull(serviceStartPrice(service));

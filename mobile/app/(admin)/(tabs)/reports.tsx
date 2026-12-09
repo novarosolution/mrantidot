@@ -26,6 +26,7 @@ import { AdminTabScreen } from '@/components/kit/AdminScreenKit';
 import { AdminReportsSkeleton } from '@/components/kit/AdminSkeletons';
 import { GlassPanel } from '@/components/kit/GlassScreenKit';
 import { KpiCard } from '@/components/kit/KpiCard';
+import { ADMIN_KPI_COLS, useAdminGridCellWidth } from '@/lib/adminGrid';
 import { ReportsInsightGrid, ReportsRankList, ReportsTeamCard } from '@/components/kit/ReportsPageKit';
 import { PremiumIcon } from '@/components/kit/PremiumIcon';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
@@ -60,6 +61,9 @@ export default function AdminReportsScreen() {
   const { user } = useAuth();
   const { unreadCount } = useUnreadNotifications();
   const wide = useWideWebLayout();
+  // First KPI row matches the dashboard: five across on a desktop browser, two per row on a phone.
+  const kpiFifth = useAdminGridCellWidth(5);
+  const kpiHalf = useAdminGridCellWidth(ADMIN_KPI_COLS);
   const [rangeValue, setRangeValue] = useState<DateRangeValue>({ preset: '30d' });
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [team, setTeam] = useState<TeamAttendanceRange | null>(null);
@@ -142,7 +146,7 @@ export default function AdminReportsScreen() {
             metric('Coupon discounts (INR)', revenue.coupon, null),
             metric('Completed jobs', revenue.jobs, revenue.previous.jobs, revenue.delta.jobs),
             metric('Average order value (INR)', revenue.avgOrderValue, revenue.previous.avgOrderValue, revenue.delta.avgOrderValue),
-            metric('Bookings made', bookings.created, bookings.previous, bookings.delta),
+            metric('Total bookings (made in range)', bookings.created, bookings.previous, bookings.delta),
             metric('Completion rate of bookings made (%)', bookings.completionRate, null),
             metric('Cancellation rate of bookings made (%)', bookings.cancellationRate, bookings.previousCancellationRate),
             metric('New customers', people.newCustomers, people.previousNewCustomers, people.delta),
@@ -232,6 +236,12 @@ export default function AdminReportsScreen() {
   const { revenue, bookings, people, reviews, catalog } = stats;
   const from = stats.range.from;
   const to = stats.range.to;
+  const statusCount = (status: string) => bookings.byStatus.find((b) => b.status === status)?.count ?? 0;
+  const activeCount = statusCount('confirmed') + statusCount('in_progress') + statusCount('awaiting_verification');
+  const openList = (status?: string) =>
+    appPush({ pathname: adminRoutes.bookings, params: { ...(status ? { status } : {}), from, to, dateField: 'created' } });
+  const kpiCardWidth = wide ? kpiFifth : kpiHalf;
+  const revenueCardWidth = wide ? kpiFifth : kpiHalf * 2 + 10;
 
   const statusCard = (
     <StatusCard
@@ -325,14 +335,54 @@ export default function AdminReportsScreen() {
 
       <FadeSlideIn delay={stagger(1)} slideFrom={14}>
         <View style={styles.grid}>
+          {/* Same five as the dashboard: bookings made in the range by their status now, and revenue. */}
+          <KpiCard
+            icon={AppIcons.ui.calendarCheck}
+            value={formatIndianNumber(bookings.created)}
+            label="Total bookings"
+            delta={formatPctDelta(bookings.delta)}
+            iconBg={colors.soft}
+            iconColor={colors.forest}
+            width={kpiCardWidth}
+            onPress={() => openList()}
+          />
+          <KpiCard
+            icon={AppIcons.adminKpi.active}
+            value={formatIndianNumber(activeCount)}
+            label="Active bookings"
+            iconBg={colors.skySoft}
+            iconColor={colors.sky}
+            width={kpiCardWidth}
+            onPress={() => openList('ongoing')}
+          />
+          <KpiCard
+            icon={AppIcons.adminKpi.pending}
+            value={formatIndianNumber(statusCount('pending'))}
+            label="Pending"
+            iconBg={colors.amberBg}
+            iconColor={colors.amberInk}
+            width={kpiCardWidth}
+            onPress={() => openList('pending')}
+          />
+          <KpiCard
+            icon={AppIcons.ui.check}
+            value={formatIndianNumber(statusCount('completed'))}
+            label="Completed"
+            iconBg={colors.soft}
+            iconColor={colors.green}
+            width={kpiCardWidth}
+            onPress={() => openList('completed')}
+          />
           <KpiCard
             icon={AppIcons.ui.rupee}
             value={formatINRCompact(revenue.total)}
-            label="Revenue · incl. GST"
+            label="Revenue"
             delta={formatPctDelta(revenue.delta.total)}
             iconBg={colors.soft}
             iconColor={colors.green}
+            width={revenueCardWidth}
           />
+          {/* Report extras. */}
           <KpiCard
             icon={AppIcons.ui.pay}
             value={formatINRCompact(revenue.net)}
@@ -342,39 +392,12 @@ export default function AdminReportsScreen() {
             iconColor={colors.forest}
           />
           <KpiCard
-            icon={AppIcons.trust.verified}
-            value={formatIndianNumber(revenue.jobs)}
-            label="Completed jobs"
-            delta={formatPctDelta(revenue.delta.jobs)}
-            iconBg={colors.soft}
-            iconColor={colors.forest}
-            onPress={() => appPush({ pathname: adminRoutes.bookings, params: { status: 'completed', from, to, dateField: 'completed' } })}
-          />
-          <KpiCard
             icon={AppIcons.ui.wallet}
             value={formatINR(revenue.avgOrderValue)}
             label="Avg order value"
             delta={formatPctDelta(revenue.delta.avgOrderValue)}
             iconBg={colors.soft}
             iconColor={colors.forest}
-          />
-          <KpiCard
-            icon={AppIcons.ui.calendarCheck}
-            value={formatIndianNumber(bookings.created)}
-            label="Bookings made"
-            delta={formatPctDelta(bookings.delta)}
-            iconBg={colors.soft}
-            iconColor={colors.forest}
-            onPress={() => appPush({ pathname: adminRoutes.bookings, params: { from, to, dateField: 'created' } })}
-          />
-          <KpiCard
-            icon={AppIcons.adminKpi.customers}
-            value={formatIndianNumber(people.newCustomers)}
-            label="New customers"
-            delta={formatPctDelta(people.delta)}
-            iconBg={colors.soft}
-            iconColor={colors.green}
-            onPress={() => appPush(adminRoutes.customers)}
           />
           <KpiCard
             icon={AppIcons.ui.star}
@@ -391,7 +414,7 @@ export default function AdminReportsScreen() {
             label="Cancelled of booked"
             iconBg={bookings.cancellationRate > 10 ? colors.errorBg : colors.soft}
             iconColor={bookings.cancellationRate > 10 ? colors.error : colors.forest}
-            onPress={() => appPush({ pathname: adminRoutes.bookings, params: { status: 'cancelled', from, to, dateField: 'created' } })}
+            onPress={() => openList('cancelled')}
           />
         </View>
       </FadeSlideIn>

@@ -68,7 +68,15 @@ export function clearApiCache(prefix?: string): void {
   }
 }
 
+/** Goes up after every successful save or delete, so screens reload when they come back into view. */
+let mutationVersion = 0;
+
+export function getMutationVersion(): number {
+  return mutationVersion;
+}
+
 export function invalidateAfterMutation(url: string): void {
+  mutationVersion += 1;
   if (url.includes('/bookings')) {
     clearApiCache('/bookings');
     clearApiCache('/stats');

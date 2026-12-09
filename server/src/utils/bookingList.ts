@@ -48,7 +48,10 @@ export const BOOKING_STATUSES = [
 ] as const;
 
 export const BOOKING_STATUS_GROUPS: Record<string, readonly string[]> = {
+  /** Not finished yet (pending included) — e.g. "open jobs without a technician". */
   active: ['pending', 'confirmed', 'in_progress', 'awaiting_verification'],
+  /** Accepted and under way: the admin's "Active" (dashboard card and bookings chip); pending has its own. */
+  ongoing: ['confirmed', 'in_progress', 'awaiting_verification'],
   live: ['in_progress', 'awaiting_verification'],
   closed: ['completed', 'cancelled'],
 };

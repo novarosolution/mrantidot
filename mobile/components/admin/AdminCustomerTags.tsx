@@ -100,7 +100,7 @@ export function AdminCustomerTags({
   const rule = settings.customers;
   const ruleParts = [
     rule.vipSpend > 0 ? `spend ${formatINR(rule.vipSpend)}+` : '',
-    rule.vipBookings > 0 ? `${rule.vipBookings}+ bookings` : '',
+    rule.vipBookings > 0 ? `${rule.vipBookings}+ completed jobs` : '',
   ].filter(Boolean);
   const ruleText = ruleParts.length ? `Rule: ${ruleParts.join(' or ')} (Business settings)` : 'The VIP rule is switched off in Business settings';
   const vipHint =

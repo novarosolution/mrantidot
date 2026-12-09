@@ -754,6 +754,22 @@ export interface CustomerUiCopy {
   webContactHoursLabel: string;
   webAddress: string;
   webMapEmbedUrl: string;
+  webPriceOnInspection: string;
+  webWhatsappServiceMessage: string;
+  webMapOpenLabel: string;
+  webOfficeEyebrow: string;
+  webOfficeTitle: string;
+  webOfficeAddressLabel: string;
+  webOfficeText: string;
+  webOfficeDirections: string;
+  webOfficeSupportLabel: string;
+  webOfficeSupport: string;
+  webOfficeFormTitle: string;
+  webOfficeFormText: string;
+  webOfficeFormButton: string;
+  webAuthUseLocation: string;
+  webAuthCityNotFound: string;
+  webWelcomeText: string;
   webContactFormTitle: string;
   webContactFormSubtitle: string;
   webContactFormName: string;
@@ -856,6 +872,17 @@ export interface CustomerUiCopy {
   webUnitAm: string;
   webUnitPm: string;
   webUnitSqft: string;
+  webSqftCalcTitle: string;
+  webSqftAreaStep: string;
+  webSqftAreaTitle: string;
+  webSqftAreaHint: string;
+  webSqftAreaPlaceholder: string;
+  webSqftUnit: string;
+  webSqftQuickAreas: string;
+  webSqftCalcLine: string;
+  webSqftTotalLabel: string;
+  webSqftEstimateNote: string;
+  webSqftNotesLine: string;
   webPestLabels: string;
   webPropertyLabels: string;
   webAuthIdentifierPlaceholder: string;
@@ -1954,6 +1981,20 @@ export interface Booking {
   paidVia?: string;
   /** Transaction / receipt reference typed by the admin. */
   paymentRef?: string;
+  /** Paid so far (part payments, or the whole bill when marked paid) and what is still due. */
+  paidAmount?: number;
+  balanceDue?: number;
+  /** Part payments the admin recorded (admin view only). */
+  payments?: {
+    id: string;
+    amount: number;
+    mode: 'cash' | 'upi' | 'bank' | 'card' | 'cheque';
+    date: string;
+    ref?: string;
+    note?: string;
+    byName: string;
+    at?: string;
+  }[];
   refundedAt?: string;
   /** Admin view: always; customers only see their own reason. */
   cancelReason?: string;
@@ -2052,8 +2093,14 @@ export interface AdminStats {
 }
 
 export interface AdminCustomer extends User {
+  /** Every booking, cancelled ones included. */
   bookingCount: number;
+  completedCount?: number;
+  cancelledCount?: number;
+  /** Completed jobs, incl. GST. */
   totalSpend: number;
+  /** Bill of bookings not finished yet (pending → awaiting code). */
+  openValue?: number;
   lastBookingAt?: string;
   statusTag: 'active' | 'inactive' | 'vip';
 }

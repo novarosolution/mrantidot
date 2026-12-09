@@ -41,7 +41,8 @@ export function CouponArt({ size = 120 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 120 120" accessibilityElementsHidden>
       <Circle cx="60" cy="62" r="52" fill="rgba(255,255,255,0.06)" />
       <Circle cx="60" cy="62" r="38" fill="rgba(255,255,255,0.07)" />
-      <G rotation={-14} origin="60, 60">
+      {/* transform= works on native + react-native-web; rotation/origin props break on web SVG. */}
+      <G transform="rotate(-14 60 60)">
         <Path
           d="M28 38 H40 A6 6 0 0 0 52 38 H92 a10 10 0 0 1 10 10 V72 a10 10 0 0 1 -10 10 H52 A6 6 0 0 0 40 82 H28 a10 10 0 0 1 -10 -10 V48 a10 10 0 0 1 10 -10 Z"
           fill={LIME}

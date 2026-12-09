@@ -19,6 +19,8 @@ import {
   autoAssignIfEnabled,
   computeAmount,
   initServiceSteps,
+  isPerSqftService,
+  MAX_SQFT,
   preferredTechnician,
   resolvePaymentMethod,
 } from '../utils/booking';
@@ -198,6 +200,11 @@ bookingsRouter.post(
   body('paymentMethod').optional().isIn(['upi_card', 'pay_after']),
   body('couponCode').optional().trim(),
   body('optionKey').optional().isString().trim().isLength({ max: 40 }),
+  body('areaSqft')
+    .optional({ values: 'null' })
+    .isInt({ min: 1, max: MAX_SQFT })
+    .withMessage('Enter the area in sq ft (a whole number)')
+    .toInt(),
   body('problemPhotos').optional().isArray(),
   body('technicianId').optional().isMongoId(),
   body('assignmentMode').optional().isIn(['auto', 'customer_pick']),
@@ -253,6 +260,10 @@ bookingsRouter.post(
         throw new AppError(400, `Select ${service.optionsTitle?.toLowerCase() || 'a size'} for this service`);
       }
       option = { key: picked.key, label: picked.label, price: picked.price };
+    } else if (req.body.areaSqft && isPerSqftService(service)) {
+      // Per-sq-ft services are priced as rate × area; the area is kept as the booking's "size" label.
+      const area = Number(req.body.areaSqft);
+      option = { key: 'area', label: `${area.toLocaleString('en-IN')} sq ft`, price: Math.round(service.basePrice * area) };
     }
     const amount = await computeAmount(option?.price ?? service.basePrice, req.body.couponCode, settings.tax.gstPercent);
     const steps = initServiceSteps(service);
@@ -1219,7 +1230,7 @@ bookingsRouter.patch(
     .withMessage(`Keep the reference under ${PAYMENT_REF_MAX} characters`),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
-    const booking = await Booking.findById(req.params.id).select('paymentStatus paidAt paidVia paymentMethod');
+    const booking = await Booking.findById(req.params.id).select('paymentStatus paidAt paidVia paymentMethod payments amount');
     if (!booking) throw new AppError(404, 'Booking not found');
 
     const status = req.body.status as PaymentStatus;
@@ -1233,6 +1244,7 @@ bookingsRouter.patch(
 
     const set: Record<string, unknown> = { paymentStatus: status };
     const unset: Record<string, 1> = {};
+    let push: Record<string, unknown> | null = null;
     const applyRef = () => {
       if (ref === undefined) return;
       if (ref) set.paymentRef = ref;
@@ -1248,6 +1260,25 @@ bookingsRouter.patch(
       set.paidAt = current === 'paid' && booking.paidAt ? booking.paidAt : new Date();
       unset.refundedAt = 1;
       applyRef();
+      // Part payments recorded earlier: the rest of the bill comes in now, so the parts still add up.
+      const parts = booking.payments ?? [];
+      const paidParts = parts.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+      const rest = Math.round((booking.amount?.total ?? 0) - paidParts);
+      if (parts.length && rest > 0 && current !== 'paid') {
+        const admin = await User.findById(req.user!.id).select('name').lean<{ name?: string }>();
+        push = {
+          payments: {
+            amount: rest,
+            mode: method === 'cash' ? 'cash' : 'upi',
+            date: localDateKey(),
+            ...(ref ? { ref } : {}),
+            note: 'Rest of the bill (marked paid)',
+            by: req.user!.id,
+            byName: admin?.name || 'Admin',
+            at: new Date(),
+          },
+        };
+      }
       summary = `Marked booking ${bookingRef} paid — ${methodLabel(method)}${ref ? ` · ref ${ref}` : ''}`;
     } else if (status === 'refunded') {
       if (current !== 'paid' && current !== 'refunded') throw new AppError(400, 'Only a paid booking can be refunded');
@@ -1257,13 +1288,13 @@ bookingsRouter.patch(
       applyRef();
       summary = `Marked booking ${bookingRef} refunded${ref ? ` · ref ${ref}` : ''}`;
     } else {
-      Object.assign(unset, { paidAt: 1, paidVia: 1, paymentRef: 1, refundedAt: 1 });
+      Object.assign(unset, { paidAt: 1, paidVia: 1, paymentRef: 1, refundedAt: 1, payments: 1 });
       summary = `Marked booking ${bookingRef} unpaid`;
     }
 
     await Booking.updateOne(
       { _id: booking._id },
-      { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
+      { $set: set, ...(Object.keys(unset).length ? { $unset: unset } : {}), ...(push ? { $push: push } : {}) },
     );
     noteActivity(res, { summary, fields: Object.keys(set).concat(Object.keys(unset)) });
     const populated = await loadBooking(String(booking._id));

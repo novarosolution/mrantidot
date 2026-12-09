@@ -644,6 +644,22 @@ export interface ICustomerUiCopy {
   webContactHoursLabel: string;
   webAddress: string;
   webMapEmbedUrl: string;
+  webPriceOnInspection: string;
+  webWhatsappServiceMessage: string;
+  webMapOpenLabel: string;
+  webOfficeEyebrow: string;
+  webOfficeTitle: string;
+  webOfficeAddressLabel: string;
+  webOfficeText: string;
+  webOfficeDirections: string;
+  webOfficeSupportLabel: string;
+  webOfficeSupport: string;
+  webOfficeFormTitle: string;
+  webOfficeFormText: string;
+  webOfficeFormButton: string;
+  webAuthUseLocation: string;
+  webAuthCityNotFound: string;
+  webWelcomeText: string;
   webContactFormTitle: string;
   webContactFormSubtitle: string;
   webContactFormName: string;
@@ -746,6 +762,17 @@ export interface ICustomerUiCopy {
   webUnitAm: string;
   webUnitPm: string;
   webUnitSqft: string;
+  webSqftCalcTitle: string;
+  webSqftAreaStep: string;
+  webSqftAreaTitle: string;
+  webSqftAreaHint: string;
+  webSqftAreaPlaceholder: string;
+  webSqftUnit: string;
+  webSqftQuickAreas: string;
+  webSqftCalcLine: string;
+  webSqftTotalLabel: string;
+  webSqftEstimateNote: string;
+  webSqftNotesLine: string;
   webPestLabels: string;
   webPropertyLabels: string;
   webAuthIdentifierPlaceholder: string;
@@ -2249,6 +2276,22 @@ export const DEFAULT_CUSTOMER_UI_COPY: ICustomerUiCopy = {
   webContactHoursLabel: 'Working hours',
   webAddress: '101/1, Krishna Complex, Opp. Loha Bhavan, Nr. Juni High Court, Ashram Road, Navrangpura, Ahmedabad – 380009',
   webMapEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3671.587357576512!2d72.56744619999999!3d23.038918499999994!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x395e84f5549f740d%3A0x9df5b5e2ddb8587c!2sKrishna%20Complex%2C%20301%2C%20Old%20High%20Ct%20Rd%2C%20Income%20Tax%2C%20Shreyas%20Colony%2C%20Navrangpura%2C%20Ahmedabad%2C%20Gujarat%20380009!5e0!3m2!1sen!2sin!4v1774247113873!5m2!1sen!2sin',
+  webPriceOnInspection: 'Price after inspection',
+  webWhatsappServiceMessage: 'Hello, I\'m interested in {service}. Please share the price and the earliest available visit.',
+  webMapOpenLabel: 'Open in Maps',
+  webOfficeEyebrow: 'Contact us',
+  webOfficeTitle: 'Call, WhatsApp or visit our office',
+  webOfficeAddressLabel: 'Office address',
+  webOfficeText: 'Talk to us the way you like, or send an enquiry and our team will get back to you.',
+  webOfficeDirections: 'Get directions',
+  webOfficeSupportLabel: 'Support',
+  webOfficeSupport: 'Emergency support available',
+  webOfficeFormTitle: 'Send an enquiry',
+  webOfficeFormText: 'Tell us about your pest problem and we will call you back.',
+  webOfficeFormButton: 'Send enquiry',
+  webAuthUseLocation: 'Use my location',
+  webAuthCityNotFound: 'We couldn’t find your city. Please type it.',
+  webWelcomeText: 'Your account is ready. Book your first service in under a minute.',
   webContactFormTitle: 'Send us a message',
   webContactFormSubtitle: 'Leave a message and we’ll get back to you shortly.',
   webContactFormName: 'Your name',
@@ -2351,6 +2394,17 @@ export const DEFAULT_CUSTOMER_UI_COPY: ICustomerUiCopy = {
   webUnitAm: 'AM',
   webUnitPm: 'PM',
   webUnitSqft: '/ sq ft',
+  webSqftCalcTitle: 'Calculate your price',
+  webSqftAreaStep: 'Area',
+  webSqftAreaTitle: 'Your area (sq ft)',
+  webSqftAreaHint: 'Enter your approximate area to see the price. Not sure? Leave it empty and our team will measure it.',
+  webSqftAreaPlaceholder: 'e.g. 1200',
+  webSqftUnit: 'sq ft',
+  webSqftQuickAreas: '500, 1000, 1500, 2000, 3000',
+  webSqftCalcLine: '{rate} × {area} sq ft',
+  webSqftTotalLabel: 'Estimated total',
+  webSqftEstimateNote: 'Estimated price incl. GST. The final price is confirmed after the site survey.',
+  webSqftNotesLine: 'Area: {area} sq ft (estimate {total})',
   webPestLabels: 'ant=Ant, cockroach=Cockroach, rodent=Rodent, mosquito=Mosquito, termite=Termite, bed_bug=Bed Bug, bird=Bird, flea=Flea, spider=Spider, lizard=Lizard, bee=Bee / Wasp, wood_borer=Wood Borer, general=General Pest, fumigation=Fumigation, deep_cleaning=Deep Cleaning, silo=Silo Treatment',
   webPropertyLabels: '1bhk=1 BHK, 2bhk=2 BHK, 3bhk=3 BHK, 4bhk=4 BHK, bungalow=Bungalow, office=Office, cafe_restaurant=Cafe / Restaurant, hotel=Hotel, warehouse=Warehouse, factory=Factory',
   webAuthIdentifierPlaceholder: 'you@email.com or 98765 43210',

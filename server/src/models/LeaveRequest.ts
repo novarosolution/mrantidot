@@ -10,6 +10,8 @@ export interface ILeaveRequest extends Document {
   type: LeaveType;
   status: LeaveStatus;
   reason?: string;
+  /** Supporting document photo (medical certificate…). */
+  documentUrl?: string;
   adminNote?: string;
   decidedBy?: Types.ObjectId;
   decidedAt?: Date;
@@ -41,6 +43,7 @@ const leaveSchema = new Schema<ILeaveRequest>(
       index: true,
     },
     reason: { type: String, trim: true },
+    documentUrl: { type: String, trim: true, maxlength: 500 },
     adminNote: { type: String, trim: true },
     decidedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     decidedAt: { type: Date },
@@ -81,6 +84,7 @@ export function formatLeaveRequest(
     type: o.type,
     status: o.status,
     reason: o.reason,
+    documentUrl: o.documentUrl || undefined,
     adminNote: o.adminNote,
     decidedBy: o.decidedBy ? String(o.decidedBy) : undefined,
     decidedAt: o.decidedAt instanceof Date ? o.decidedAt.toISOString() : o.decidedAt,

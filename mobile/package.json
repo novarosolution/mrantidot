@@ -14,6 +14,7 @@
     "ios": "npx expo start --ios",
     "web": "npx expo start --web",
     "export:web-admin": "node scripts/export-web-admin.mjs",
+    "serve:web-admin": "node scripts/serve-web-admin.cjs",
     "build:apk": "bash ../scripts/build-apk.sh",
     "build:apk:eas": "eas build -p android --profile preview",
     "build:production": "node ../scripts/check-deploy-config.cjs && eas build -p android --profile production",

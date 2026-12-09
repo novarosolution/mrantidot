@@ -31,7 +31,7 @@ export type PageSize = (typeof PAGE_SIZES)[number];
 
 /* ─── Bookings ───────────────────────────────────────────────────────── */
 
-export type BookingStatusGroup = 'active' | 'live' | 'closed';
+export type BookingStatusGroup = 'active' | 'ongoing' | 'live' | 'closed';
 
 /** `withCounts=1`: counts for the same filters except status (chips). */
 export type BookingListStatusCounts = Record<'all' | BookingStatus | BookingStatusGroup, number>;

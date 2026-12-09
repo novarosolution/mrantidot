@@ -7,6 +7,8 @@ import { ToggleSwitch } from '@/components/kit/ToggleSwitch';
 import { PressableScale } from '@/components/ui/PressableScale';
 import type { Service } from '@/types/api';
 import { serviceDisplayRating, serviceRealRating } from '@/lib/ratings';
+import { isPerSqftService } from '@/lib/serviceDisplay';
+import { DEFAULT_CUSTOMER_UI_COPY, fillCopy } from '@/constants/customerUiCopy';
 import { adminType, colors, fonts, spacing, ui } from '@/constants/theme';
 
 /** One catalog row — tap anywhere to edit, the switch takes the service live / off. */
@@ -47,7 +49,9 @@ function AdminServiceListCardComponent({
         <ServiceTypeBadges types={service.serviceTypes} max={2} />
         <View style={styles.metaRow}>
           <Text style={[styles.price, inactive && styles.nameOff]} numberOfLines={1}>
-            ₹{service.basePrice}
+            {isPerSqftService(service)
+              ? fillCopy(DEFAULT_CUSTOMER_UI_COPY.servicePerSqFt, { price: `₹${service.basePrice}` })
+              : `₹${service.basePrice}`}
           </Text>
           <View style={styles.dot} />
           <Star size={12} color={ui.text} fill={ui.text} strokeWidth={0} />
@@ -56,7 +60,7 @@ function AdminServiceListCardComponent({
             <>
               <View style={styles.dot} />
               <Text style={styles.meta} numberOfLines={1}>
-                {booked} booked
+                {booked} {booked === 1 ? 'job' : 'jobs'} done
               </Text>
             </>
           ) : null}

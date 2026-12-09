@@ -588,6 +588,9 @@ export async function adminDashboard(query: Query) {
   });
 
   const offers = offerRows[0] ?? { total: 0, active: 0, uses: 0 };
+  // Times a coupon is on a live (not cancelled) booking — counted from the bookings themselves, so bookings
+  // made without the checkout counter (imports, seed data) are included too.
+  const offerRedemptions = await Booking.countDocuments({ couponCode: { $nin: [null, ''] }, status: { $ne: 'cancelled' } });
   const catalog = serviceRows[0] ?? { total: 0, active: 0 };
 
   const pendingCounts = {
@@ -634,7 +637,7 @@ export async function adminDashboard(query: Query) {
       activeServices: catalog.active,
       offers: offers.total,
       activeOffers: offers.active,
-      offerRedemptions: offers.uses,
+      offerRedemptions,
     },
     todaySchedule: todaySchedule.map((b) => formatBooking(b)),
     pendingQueue: { counts: pendingCounts, bookings: pendingBookings },

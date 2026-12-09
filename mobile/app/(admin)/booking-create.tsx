@@ -32,7 +32,7 @@ import { haptic } from '@/lib/motion';
 import { computePricing } from '@/lib/pricing';
 import { paramString } from '@/lib/routeParams';
 import { adminRoutes, appReplace } from '@/lib/routes';
-import { findOption, formatDuration, serviceDurationMins, servicePriceFor } from '@/lib/serviceDisplay';
+import { findOption, formatDuration, isPerSqftService, parseAreaSqft, serviceDurationMins, servicePriceFor } from '@/lib/serviceDisplay';
 import { activePaymentMethods, activePropertyTypes, paymentLabel, propertyLabel } from '@/lib/settingsLabels';
 import { BOOKING_NOTE_MAX, type AdminUserSearchResult } from '@/types/adminOps';
 import type { Booking, Offer, PropertyTypeKey, SavedAddress, Service, User } from '@/types/api';
@@ -130,6 +130,7 @@ export default function AdminBookingCreateScreen() {
   const [servicesError, setServicesError] = useState<string | null>(null);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [optionKey, setOptionKey] = useState<string | null>(null);
+  const [areaText, setAreaText] = useState('');
   const [offers, setOffers] = useState<Offer[]>([]);
 
   // 4–7. Visit details
@@ -263,12 +264,17 @@ export default function AdminBookingCreateScreen() {
 
   const service = services?.find((s) => s.id === serviceId) ?? null;
   const option = service ? findOption(service, optionKey) : undefined;
+  /** Per-sq-ft services (bird netting, silo, construction termite) are priced as rate × the area typed below. */
+  const perSqft = service ? (service.options?.length ?? 0) === 0 && isPerSqftService(service) : false;
+  const areaSqft = perSqft ? parseAreaSqft(areaText) : 0;
+  const areaLabel = `${areaSqft.toLocaleString('en-IN')} sq ft`;
   const propertyTypes = activePropertyTypes(settings);
   const paymentMethods = activePaymentMethods(settings);
 
   function pickService(s: Service) {
     haptic('select');
     setServiceId(s.id);
+    setAreaText('');
     const first = s.options?.[0]?.key ?? null;
     setOptionKey(first);
     guessProperty(first);
@@ -283,8 +289,11 @@ export default function AdminBookingCreateScreen() {
 
   const gst = settings.tax.gstPercent;
   const pricing = useMemo(
-    () => (service ? computePricing(servicePriceFor(service, optionKey), coupon, offers, gst) : null),
-    [service, optionKey, coupon, offers, gst],
+    () =>
+      service
+        ? computePricing(perSqft ? Math.round(service.basePrice * areaSqft) : servicePriceFor(service, optionKey), coupon, offers, gst)
+        : null,
+    [service, optionKey, perSqft, areaSqft, coupon, offers, gst],
   );
   const couponTyped = coupon.trim().length > 0;
   const couponApplied = couponTyped && (pricing?.coupon ?? 0) > 0;
@@ -307,6 +316,7 @@ export default function AdminBookingCreateScreen() {
   if (customer && !addressReady) problems.push(newAddress ? 'Fill in the house, street and city.' : 'Pick an address.');
   if (!service) problems.push('Pick a service.');
   else if ((service.options?.length ?? 0) > 0 && !option) problems.push(`Pick ${service.optionsTitle?.toLowerCase() || 'a size'}.`);
+  else if (perSqft && areaSqft === 0) problems.push('Enter the area in sq ft.');
   if (slotIssue) problems.push(slotIssue);
   if (!propertyType) problems.push('Pick the property type.');
   if (!paymentMethod) problems.push('Pick how the customer will pay.');
@@ -322,7 +332,7 @@ export default function AdminBookingCreateScreen() {
     }
     const ok = await confirmAsync({
       title: `Book for ${customer.name}?`,
-      message: `${option ? `${service.name} · ${option.label}` : service.name}\n${scheduleSummary}\nTotal ${formatRupeeFull(pricing.total)} · ${paymentLabel(paymentMethod, settings)}\n\nThe visit is confirmed now and the customer is notified.`,
+      message: `${option ? `${service.name} · ${option.label}` : perSqft ? `${service.name} · ${areaLabel}` : service.name}\n${scheduleSummary}\nTotal ${formatRupeeFull(pricing.total)} · ${paymentLabel(paymentMethod, settings)}\n\nThe visit is confirmed now and the customer is notified.`,
       confirmLabel: 'Create booking',
       cancelLabel: 'Back',
     });
@@ -343,6 +353,7 @@ export default function AdminBookingCreateScreen() {
         scheduleRequest,
         propertyType: propertyType as PropertyTypeKey,
         ...(option ? { optionKey: option.key } : {}),
+        ...(perSqft ? { areaSqft } : {}),
         ...(savedAddress ? { addressId: savedAddress.id } : { address: typedAddress.trim() }),
         ...(contactStarted ? { visitContact: { name: contactName.trim(), phone: contactPhone.trim() } } : {}),
         paymentMethod,
@@ -518,7 +529,9 @@ export default function AdminBookingCreateScreen() {
                   subtitle={
                     s.options?.length
                       ? `From ${formatRupeeFull(servicePriceFor(s, null))} · ${s.options.length} sizes`
-                      : formatRupeeFull(s.basePrice)
+                      : isPerSqftService(s)
+                        ? `${formatRupeeFull(s.basePrice)} / sq ft`
+                        : formatRupeeFull(s.basePrice)
                   }
                   selected={serviceId === s.id}
                   onPress={() => pickService(s)}
@@ -544,6 +557,21 @@ export default function AdminBookingCreateScreen() {
                 ))}
               </View>
             </>
+          ) : null}
+          {service && perSqft ? (
+            <Input
+              label="Area to treat (sq ft)"
+              value={areaText}
+              onChangeText={(t) => setAreaText(t.replace(/[^0-9,]/g, '').slice(0, 9))}
+              placeholder="e.g. 1200"
+              keyboardType="number-pad"
+              error={touched && areaSqft === 0 ? 'Enter the area in sq ft.' : undefined}
+              hint={
+                areaSqft > 0
+                  ? `${formatRupeeFull(service.basePrice)} × ${areaLabel} = ${formatRupeeFull(Math.round(service.basePrice * areaSqft))} before GST`
+                  : `${formatRupeeFull(service.basePrice)} per sq ft`
+              }
+            />
           ) : null}
         </AdminFormCard>
 
@@ -639,7 +667,7 @@ export default function AdminBookingCreateScreen() {
           {pricing && service ? (
             <>
               <Text style={styles.priceFor} numberOfLines={2}>
-                {option ? `${service.name} · ${option.label}` : service.name}
+                {option ? `${service.name} · ${option.label}` : perSqft && areaSqft > 0 ? `${service.name} · ${areaLabel}` : service.name}
               </Text>
               <BookBillSummary amount={pricing} gstPercent={gst} />
               <View style={styles.summaryLines}>

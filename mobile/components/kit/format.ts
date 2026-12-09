@@ -9,7 +9,10 @@ export function formatRupeeFull(n: number): string {
 }
 
 export function plural(n: number, word: string): string {
-  return `${n} ${n === 1 ? word : `${word}s`}`;
+  if (n === 1) return `${n} ${word}`;
+  // entry → entries (but day → days)
+  const many = /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`;
+  return `${n} ${many}`;
 }
 
 export function initials(name?: string | null): string {

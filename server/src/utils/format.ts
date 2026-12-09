@@ -221,6 +221,8 @@ export function formatBookingForRole(
         amount,
       })),
       orderHistory: undefined,
+      // Amounts paid / still due are the customer's to see; who recorded each part stays internal.
+      payments: undefined,
       assignmentMode: undefined,
       steps: sanitizeStepsForCustomer(base.steps as unknown[]),
       workOtp: formatWorkOtpForCustomer(booking),
@@ -234,6 +236,35 @@ export function formatBookingForRole(
     ...base,
     workOtp: formatWorkOtpForAdmin(booking),
     tracking: formatTracking(booking),
+  };
+}
+
+/**
+ * What the customer has paid so far: the admin's part payments, or the whole bill when it was marked paid
+ * without them (bookings from before part payments). `balanceDue` is what is still to come.
+ */
+export function paidSoFar(booking: Pick<IBooking, 'payments' | 'paymentStatus' | 'amount'>): number {
+  const list = booking.payments ?? [];
+  if (list.length) return list.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+  return booking.paymentStatus === 'paid' ? booking.amount?.total ?? 0 : 0;
+}
+
+function paymentSummary(booking: IBooking) {
+  const total = booking.amount?.total ?? 0;
+  const paidAmount = paidSoFar(booking);
+  return {
+    paidAmount,
+    balanceDue: booking.paymentStatus === 'refunded' ? 0 : Math.max(0, total - paidAmount),
+    payments: (booking.payments ?? []).map((p) => ({
+      id: String(p._id),
+      amount: p.amount,
+      mode: p.mode,
+      date: p.date,
+      ref: p.ref || undefined,
+      note: p.note || undefined,
+      byName: p.byName || 'Admin',
+      at: isoDate(p.at),
+    })),
   };
 }
 
@@ -345,6 +376,7 @@ export function formatBooking(booking: IBooking & { populate?: unknown }) {
     paidAt: isoDate(doc.paidAt),
     paidVia: doc.paidVia || undefined,
     paymentRef: doc.paymentRef || undefined,
+    ...paymentSummary(booking),
     refundedAt: isoDate(doc.refundedAt),
     cancelReason: doc.cancelReason || undefined,
     cancelledAt: isoDate(doc.cancelledAt),

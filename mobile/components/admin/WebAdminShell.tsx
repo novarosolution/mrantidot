@@ -1,6 +1,16 @@
 import { router, usePathname, useSegments, type Href } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
+  BellRing,
+  Building2,
+  ClipboardCheck,
+  ClipboardList,
+  Contact,
+  IndianRupee,
+  ReceiptText,
+  Wrench,
+  Package,
+  Receipt,
   Bell,
   BriefcaseBusiness,
   CalendarCheck,
@@ -100,6 +110,21 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    key: 'business',
+    label: 'Business',
+    items: [
+      { key: 'business', label: 'Overview', icon: Building2, href: adminRoutes.business, match: under('/business') },
+      { key: 'serviceDesk', label: 'Services desk', icon: Wrench, href: adminRoutes.serviceDesk, match: under('/service-desk') },
+      { key: 'outstanding', label: 'Payment outstanding', icon: IndianRupee, href: adminRoutes.outstanding, match: under('/outstanding') },
+      { key: 'invoices', label: 'Invoices', icon: ReceiptText, href: adminRoutes.invoices, match: under('/invoices') },
+      { key: 'audits', label: 'Audit reports', icon: ClipboardCheck, href: adminRoutes.audits, match: under('/audits', '/audit-edit') },
+      { key: 'inquiries', label: 'Inquiries', icon: ClipboardList, href: adminRoutes.inquiries, match: under('/inquiries') },
+      { key: 'reminders', label: 'Reminders', icon: BellRing, href: adminRoutes.reminders, match: under('/reminders') },
+      { key: 'expenses', label: 'Expenses', icon: Receipt, href: adminRoutes.expenses, match: under('/expenses') },
+      { key: 'material', label: 'Material', icon: Package, href: adminRoutes.material, match: under('/material') },
+    ],
+  },
+  {
     key: 'catalog',
     label: 'Catalog',
     items: [
@@ -115,6 +140,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'customers', label: 'Customers', icon: UsersRound, href: adminRoutes.customers, match: under('/customers', '/customer', '/customer-edit') },
       { key: 'technicians', label: 'Technicians', icon: HardHat, href: adminRoutes.technicians, match: under('/technicians', '/technician', '/technician-edit') },
       { key: 'users', label: 'Users', icon: UserCog, href: adminRoutes.users, match: under('/users', '/user-edit') },
+      { key: 'employees', label: 'Employees', icon: Contact, href: adminRoutes.employees, match: under('/employees') },
       { key: 'leave', label: 'Leave', icon: CalendarOff, href: adminRoutes.leave, match: under('/leave') },
       { key: 'payroll', label: 'Payroll', icon: Wallet, href: adminRoutes.payroll, match: under('/payroll') },
     ],

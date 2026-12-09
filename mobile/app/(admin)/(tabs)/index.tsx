@@ -17,6 +17,7 @@ import { AdminScreenHeader } from '@/components/kit/AdminScreenHeader';
 import { AdminTabScreen } from '@/components/kit/AdminScreenKit';
 import { AdminDashboardSkeleton } from '@/components/kit/AdminSkeletons';
 import { KpiCard } from '@/components/kit/KpiCard';
+import { ADMIN_KPI_COLS, useAdminGridCellWidth } from '@/lib/adminGrid';
 import { PendingAnalyticsRow } from '@/components/kit/PendingAnalyticsRow';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
 import { ListEmptyRetry } from '@/components/ui/ListEmptyRetry';
@@ -56,6 +57,9 @@ export default function AdminDashboard() {
   const { user } = useAuth();
   const { unreadCount } = useUnreadNotifications();
   const wide = useWideWebLayout();
+  // KPI row: five across on a desktop browser; on a phone two per row with Revenue full width below.
+  const kpiFifth = useAdminGridCellWidth(5);
+  const kpiHalf = useAdminGridCellWidth(ADMIN_KPI_COLS);
   const [rangeValue, setRangeValue] = useState<DateRangeValue>({ preset: '30d' });
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +133,7 @@ export default function AdminDashboard() {
     );
   }
 
-  const { revenue, bookings, people, snapshot, pendingQueue } = stats;
+  const { revenue, bookings, pendingQueue } = stats;
   const from = stats.range.from;
   const to = stats.range.to;
   const pq = pendingQueue.counts;
@@ -184,45 +188,62 @@ export default function AdminDashboard() {
     },
   ];
 
+  // Bookings made in the chosen period, split by the status they have now (same counts as the status card).
+  const statusCount = (status: string) => bookings.byStatus.find((b) => b.status === status)?.count ?? 0;
+  const activeCount = statusCount('confirmed') + statusCount('in_progress') + statusCount('awaiting_verification');
+  const openList = (status?: string) =>
+    appPush({ pathname: adminRoutes.bookings, params: { ...(status ? { status } : {}), from, to, dateField: 'created' } });
+  const cardWidth = wide ? kpiFifth : kpiHalf;
+  const revenueWidth = wide ? kpiFifth : kpiHalf * 2 + 10;
+
   const kpis = (
     <View style={styles.grid}>
       <KpiCard
-        icon={AppIcons.ui.rupee}
-        value={formatINRCompact(revenue.total)}
-        label="Revenue · incl. GST"
-        delta={formatPctDelta(revenue.delta.total)}
-        iconBg={colors.soft}
-        iconColor={colors.green}
-        onPress={() => appPush(adminRoutes.reports)}
-      />
-      <KpiCard
         icon={AppIcons.adminKpi.bookings}
-        image={AppIconImages.adminKpi.bookings}
         value={formatIndianNumber(bookings.created)}
-        label="Bookings made"
+        label="Total bookings"
         delta={formatPctDelta(bookings.delta)}
         iconBg={colors.soft}
         iconColor={colors.forest}
-        onPress={() => appPush({ pathname: adminRoutes.bookings, params: { from, to, dateField: 'created' } })}
-      />
-      <KpiCard
-        icon={AppIcons.adminKpi.customers}
-        image={AppIconImages.adminKpi.customers}
-        value={formatIndianNumber(people.newCustomers)}
-        label="New customers"
-        delta={formatPctDelta(people.delta)}
-        iconBg={colors.soft}
-        iconColor={colors.green}
-        onPress={() => appPush(adminRoutes.customers)}
+        width={cardWidth}
+        onPress={() => openList()}
       />
       <KpiCard
         icon={AppIcons.adminKpi.active}
-        image={AppIconImages.adminKpi.active}
-        value={formatIndianNumber(snapshot.activeJobs)}
-        label={snapshot.inProgress ? `Active now · ${snapshot.inProgress} on site` : 'Active jobs now'}
-        iconBg={ui.brandSoft}
-        iconColor={colors.forest}
-        onPress={() => appPush(adminRoutes.bookingsFiltered({ status: 'active' }))}
+        value={formatIndianNumber(activeCount)}
+        label="Active bookings"
+        iconBg={colors.skySoft}
+        iconColor={colors.sky}
+        width={cardWidth}
+        onPress={() => openList('ongoing')}
+      />
+      <KpiCard
+        icon={AppIcons.adminKpi.pending}
+        value={formatIndianNumber(statusCount('pending'))}
+        label="Pending"
+        iconBg={colors.amberBg}
+        iconColor={colors.amberInk}
+        width={cardWidth}
+        onPress={() => openList('pending')}
+      />
+      <KpiCard
+        icon={AppIcons.ui.check}
+        value={formatIndianNumber(statusCount('completed'))}
+        label="Completed"
+        iconBg={colors.soft}
+        iconColor={colors.green}
+        width={cardWidth}
+        onPress={() => openList('completed')}
+      />
+      <KpiCard
+        icon={AppIcons.ui.rupee}
+        value={formatINRCompact(revenue.total)}
+        label="Revenue"
+        delta={formatPctDelta(revenue.delta.total)}
+        iconBg={colors.soft}
+        iconColor={colors.green}
+        width={revenueWidth}
+        onPress={() => appPush(adminRoutes.reports)}
       />
     </View>
   );
@@ -295,7 +316,8 @@ export default function AdminDashboard() {
       <FadeSlideIn delay={stagger(1)} slideFrom={14}>
         {kpis}
         <Text style={styles.compare}>
-          Change vs the previous {stats.range.days} {stats.range.days === 1 ? 'day' : 'days'} · active jobs are a live count
+          Bookings made in this period, by their status now · revenue from jobs completed in it · change vs the
+          previous {stats.range.days} {stats.range.days === 1 ? 'day' : 'days'}
         </Text>
       </FadeSlideIn>
 

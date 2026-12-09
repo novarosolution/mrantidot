@@ -53,6 +53,24 @@ export interface IBookingAdjustment {
   at: Date;
 }
 
+/** How a customer paid one part of the bill (admin → Payment outstanding). */
+export const PART_PAYMENT_MODES = ['cash', 'upi', 'bank', 'card', 'cheque'] as const;
+export type PartPaymentMode = (typeof PART_PAYMENT_MODES)[number];
+
+/** One amount the customer paid towards the bill (part payments add up to the total). */
+export interface IBookingPayment {
+  _id: Types.ObjectId;
+  amount: number;
+  mode: PartPaymentMode;
+  /** Business day the money came in (YYYY-MM-DD). */
+  date: string;
+  ref?: string;
+  note?: string;
+  by?: Types.ObjectId;
+  byName?: string;
+  at: Date;
+}
+
 /** One admin edit of the order (service, size, property, coupon, adjustments, payment method). */
 export interface IOrderChange {
   _id: Types.ObjectId;
@@ -195,6 +213,8 @@ export interface IBooking extends Document {
   paidVia?: string;
   /** Transaction / receipt reference typed by the admin. */
   paymentRef?: string;
+  /** Part payments recorded by the admin; when they reach the total the booking is marked paid. */
+  payments?: IBookingPayment[];
   refundedAt?: Date;
   cancelReason?: string;
   cancelledAt?: Date;
@@ -250,6 +270,17 @@ const adjustmentSchema = new Schema<IBookingAdjustment>({
   label: { type: String, required: true, trim: true, maxlength: 60 },
   amount: { type: Number, required: true },
   reason: { type: String, trim: true, maxlength: 200 },
+  by: { type: Schema.Types.ObjectId, ref: 'User' },
+  byName: { type: String, trim: true },
+  at: { type: Date, required: true },
+});
+
+const bookingPaymentSchema = new Schema<IBookingPayment>({
+  amount: { type: Number, required: true, min: 1 },
+  mode: { type: String, enum: [...PART_PAYMENT_MODES], required: true },
+  date: { type: String, required: true, trim: true },
+  ref: { type: String, trim: true, maxlength: 120 },
+  note: { type: String, trim: true, maxlength: 300 },
   by: { type: Schema.Types.ObjectId, ref: 'User' },
   byName: { type: String, trim: true },
   at: { type: Date, required: true },
@@ -416,6 +447,7 @@ const bookingSchema = new Schema<IBooking>(
     paidAt: { type: Date },
     paidVia: { type: String, trim: true, maxlength: 40 },
     paymentRef: { type: String, trim: true, maxlength: 120 },
+    payments: { type: [bookingPaymentSchema], default: undefined },
     refundedAt: { type: Date },
     cancelReason: { type: String, trim: true, maxlength: 300 },
     cancelledAt: { type: Date },

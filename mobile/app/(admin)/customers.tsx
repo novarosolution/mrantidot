@@ -78,9 +78,17 @@ function vipRuleText(rule?: Extra['vipRule']): string | null {
   if (!rule) return null;
   const parts = [
     rule.vipSpend > 0 ? `spend ${formatINR(rule.vipSpend)}+` : '',
-    rule.vipBookings > 0 ? `${rule.vipBookings}+ bookings` : '',
+    rule.vipBookings > 0 ? `${rule.vipBookings}+ completed jobs` : '',
   ].filter(Boolean);
   return parts.length ? `VIP = ${parts.join(' or ')} (Business settings)` : 'VIP is switched off in Business settings';
+}
+
+/** "1 done · 2 cancelled" under the booking count. */
+function bookingBreakdown(c: { bookingCount: number; completedCount?: number; cancelledCount?: number }): string | undefined {
+  if (!c.bookingCount || c.completedCount == null) return undefined;
+  const parts = [`${c.completedCount} done`];
+  if (c.cancelledCount) parts.push(`${c.cancelledCount} cancelled`);
+  return parts.join(' · ');
 }
 
 export default function AdminCustomersScreen() {
@@ -169,10 +177,10 @@ export default function AdminCustomersScreen() {
       {
         key: 'bookings',
         title: 'Bookings',
-        width: 104,
+        width: 150,
         align: 'right',
         sortable: true,
-        render: (c) => <TableText strong>{formatIndianNumber(c.bookingCount)}</TableText>,
+        render: (c) => <TableTwoLine align="right" title={formatIndianNumber(c.bookingCount)} sub={bookingBreakdown(c)} />,
       },
       {
         key: 'spend',
@@ -180,7 +188,13 @@ export default function AdminCustomersScreen() {
         width: 120,
         align: 'right',
         sortable: true,
-        render: (c) => <TableText strong>{formatINR(c.totalSpend)}</TableText>,
+        render: (c) => (
+          <TableTwoLine
+            align="right"
+            title={formatINR(c.totalSpend)}
+            sub={c.openValue ? `+${formatINR(c.openValue)} open` : undefined}
+          />
+        ),
       },
       {
         key: 'last',
@@ -257,7 +271,10 @@ export default function AdminCustomersScreen() {
         </FilterRow>
       ) : null}
       {vipRuleText(extra?.vipRule) ? (
-        <Text style={styles.hint}>{vipRuleText(extra?.vipRule)} · set a customer to always / never VIP on their profile</Text>
+        <Text style={styles.hint}>
+          {vipRuleText(extra?.vipRule)} · Spend = completed jobs incl. GST; “open” = bookings not finished yet · set a
+          customer to always / never VIP on their profile
+        </Text>
       ) : null}
     </View>
   );
@@ -313,7 +330,16 @@ export default function AdminCustomersScreen() {
                   {item.name}
                 </Text>
                 <Text style={styles.meta} numberOfLines={1}>
-                  {[item.phone, item.city, `${item.bookingCount} bookings`].filter(Boolean).join(' · ')}
+                  {[item.phone, item.city].filter(Boolean).join(' · ') || '—'}
+                </Text>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {[
+                    `${item.bookingCount} ${item.bookingCount === 1 ? 'booking' : 'bookings'}`,
+                    bookingBreakdown(item),
+                    item.openValue ? `${formatRupee(item.openValue)} open` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
                 <TagPills tags={item.tags} />
               </View>

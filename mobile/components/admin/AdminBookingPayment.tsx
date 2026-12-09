@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
+import { PART_MODE_LABELS, RecordPaymentSheet, type PayTarget } from '@/components/admin/business/OfficeKit';
 import { AdminBottomSheet } from '@/components/kit/AdminBottomSheet';
 import { BookingPriceBreakdown } from '@/components/kit/BookingPriceBreakdown';
 import { Button } from '@/components/ui/Button';
@@ -55,6 +56,30 @@ export function AdminBookingPayment({
   const [via, setVia] = useState('');
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
+  const [partFor, setPartFor] = useState<PayTarget | null>(null);
+  const total = booking.amount?.total ?? 0;
+  const paidAmount = booking.paidAmount ?? (status === 'paid' ? total : 0);
+  const balanceDue = booking.balanceDue ?? Math.max(0, total - paidAmount);
+  const parts = booking.payments ?? [];
+
+  const openPart = () =>
+    setPartFor({
+      id: booking.id,
+      customerName: booking.customer && typeof booking.customer === 'object' ? booking.customer.name : 'Customer',
+      total,
+      paid: paidAmount,
+      due: balanceDue,
+      payments: parts.map((p) => ({ ...p, modeLabel: PART_MODE_LABELS[p.mode] ?? p.mode })),
+    });
+
+  async function reload() {
+    try {
+      const { data } = await api.get<{ booking: Booking }>(`/bookings/${booking.id}`);
+      onBookingChange(data.booking);
+    } catch {
+      /* the toast already explained */
+    }
+  }
 
   // Active methods from Business settings → Payments, plus cash on site; keeps a stored method that was switched off.
   const methods = useMemo(() => {
@@ -135,6 +160,22 @@ export function AdminBookingPayment({
             {line}
           </Text>
         ))}
+        {parts.length ? (
+          <Text style={styles.detail}>
+            Paid so far <Text style={styles.ref}>₹{Math.round(paidAmount).toLocaleString('en-IN')}</Text>
+            {balanceDue > 0 ? (
+              <>
+                {' '}· still due <Text style={[styles.ref, { color: colors.error }]}>₹{Math.round(balanceDue).toLocaleString('en-IN')}</Text>
+              </>
+            ) : null}
+          </Text>
+        ) : null}
+        {parts.map((p) => (
+          <Text key={p.id} style={styles.detail}>
+            • ₹{Math.round(p.amount).toLocaleString('en-IN')} {PART_MODE_LABELS[p.mode] ?? p.mode} · {p.date}
+            {p.ref ? ` · ref ${p.ref}` : ''}
+          </Text>
+        ))}
         {booking.paymentRef ? (
           <Text style={styles.detail} selectable>
             Reference: <Text style={styles.ref}>{booking.paymentRef}</Text>
@@ -155,9 +196,23 @@ export function AdminBookingPayment({
             accessibilityHint="Change the service, size, coupon, extra charges or discounts"
           />
         ) : null}
+        {status === 'unpaid' && booking.status !== 'cancelled' && balanceDue > 0 ? (
+          <Button
+            title={parts.length ? 'Add part payment' : 'Record part payment'}
+            variant="secondary"
+            size="sm"
+            onPress={openPart}
+            disabled={busy}
+            fullWidth={false}
+            style={styles.action}
+          />
+        ) : null}
+        {status === 'paid' && parts.length ? (
+          <Button title="Payments" variant="secondary" size="sm" onPress={openPart} disabled={busy} fullWidth={false} style={styles.action} />
+        ) : null}
         {status !== 'paid' ? (
           <Button
-            title={status === 'refunded' ? 'Mark paid again' : 'Mark as paid'}
+            title={status === 'refunded' ? 'Mark paid again' : parts.length ? 'Mark rest paid' : 'Mark as paid'}
             variant={status === 'unpaid' ? 'premium' : 'secondary'}
             size="sm"
             onPress={() => openSheet('paid')}
@@ -238,6 +293,7 @@ export function AdminBookingPayment({
           accessibilityLabel="Payment reference"
         />
       </AdminBottomSheet>
+      <RecordPaymentSheet target={partFor} onClose={() => setPartFor(null)} onSaved={() => void reload()} />
     </Card>
   );
 }

@@ -54,7 +54,8 @@ import type { Booking, BookingStatus, Service, User } from '@/types/api';
 
 const STATUS_CHIPS = [
   { key: 'all', label: 'All' },
-  { key: 'active', label: 'Active' },
+  // "Active" = confirmed, in progress or waiting for the code (the dashboard's Active bookings); pending is separate.
+  { key: 'ongoing', label: 'Active' },
   { key: 'pending', label: 'Pending' },
   { key: 'confirmed', label: 'Confirmed' },
   { key: 'in_progress', label: 'In progress' },
@@ -71,6 +72,7 @@ const STATUS_VALUES = new Set<string>([
   'completed',
   'cancelled',
   'active',
+  'ongoing',
   'live',
   'closed',
 ]);
@@ -118,7 +120,8 @@ function parseDateField(raw: string | undefined): DateField {
 }
 
 function statusFilterLabel(status: string): string {
-  if (status === 'active') return 'Active';
+  if (status === 'ongoing') return 'Active';
+  if (status === 'active') return 'Open (not finished)';
   if (status === 'live') return 'On site / verify';
   if (status === 'closed') return 'Closed';
   return status

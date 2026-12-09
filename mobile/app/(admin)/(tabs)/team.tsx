@@ -1,5 +1,24 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { ArrowUpDown, BriefcaseBusiness, CalendarPlus, Globe, Megaphone, ScrollText, UserPlus, UserRoundPlus } from 'lucide-react-native';
+import {
+  ArrowUpDown,
+  BellRing,
+  BriefcaseBusiness,
+  Building2,
+  CalendarPlus,
+  ClipboardCheck,
+  ClipboardList,
+  Contact,
+  IndianRupee,
+  ReceiptText,
+  Wrench,
+  Globe,
+  Megaphone,
+  Package,
+  Receipt,
+  ScrollText,
+  UserPlus,
+  UserRoundPlus,
+} from 'lucide-react-native';
 import { AdminHubGroup, AdminHubLink } from '@/components/kit/AdminHubLink';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -69,6 +88,64 @@ const OPERATIONS_LINKS: HubLink[] = [
   },
 ];
 
+const BUSINESS_LINKS: HubLink[] = [
+  {
+    icon: Building2,
+    label: 'Business overview',
+    desc: 'Customers, upcoming visits, bills, cash vs bank, leave',
+    href: adminRoutes.business,
+    featured: true,
+  },
+  {
+    icon: ClipboardList,
+    label: 'Inquiries',
+    desc: 'Note calls & WhatsApp leads, call back on time',
+    href: adminRoutes.inquiries,
+  },
+  {
+    icon: BellRing,
+    label: 'Reminders',
+    desc: 'Your tasks and customers’ next service',
+    href: adminRoutes.reminders,
+  },
+  {
+    icon: Receipt,
+    label: 'Expenses',
+    desc: 'Who was paid, how much — cash, UPI or bank',
+    href: adminRoutes.expenses,
+  },
+  {
+    icon: Package,
+    label: 'Material',
+    desc: 'Chemical & items given to each technician',
+    href: adminRoutes.material,
+  },
+  {
+    icon: Wrench,
+    label: 'Services desk',
+    desc: 'Manage, closed services & audit reports',
+    href: adminRoutes.serviceDesk,
+  },
+  {
+    icon: IndianRupee,
+    label: 'Payment outstanding',
+    desc: 'Total bill, paid, still due · part payments',
+    href: adminRoutes.outstanding,
+  },
+  {
+    icon: ReceiptText,
+    label: 'Invoices',
+    desc: 'GST and Non-GST invoices by day or range',
+    href: adminRoutes.invoices,
+  },
+  {
+    icon: ClipboardCheck,
+    label: 'Audit reports',
+    desc: 'Site inspection reports with photos, print / PDF',
+    href: adminRoutes.audits,
+  },
+];
+
 const CONTENT_LINKS: HubLink[] = [
   {
     icon: Globe,
@@ -122,6 +199,12 @@ const CONTENT_LINKS: HubLink[] = [
 ];
 
 const PEOPLE_LINKS: HubLink[] = [
+  {
+    icon: Contact,
+    label: 'Employee directory',
+    desc: 'Technicians & office staff, present today, tracking',
+    href: adminRoutes.employees,
+  },
   {
     icon: Hub.technicians,
     image: HubImg.technicians,
@@ -185,6 +268,7 @@ const SYSTEM_LINKS: HubLink[] = [
 
 const SECTIONS: { title: string; hint: string; links: HubLink[] }[] = [
   { title: 'Operations', hint: 'Jobs, alerts & performance', links: OPERATIONS_LINKS },
+  { title: 'Business', hint: 'Inquiries, reminders, expenses & material', links: BUSINESS_LINKS },
   { title: 'Content & catalog', hint: 'What customers see in the app', links: CONTENT_LINKS },
   { title: 'People', hint: 'Roster, leave, pay & accounts', links: PEOPLE_LINKS },
   { title: 'System', hint: 'Export & admin account', links: SYSTEM_LINKS },
@@ -256,7 +340,7 @@ export default function TeamHubScreen() {
 
       {wide ? (
         <View style={styles.cols}>
-          <View style={styles.col}>{[0, 2].map((i) => renderSection(SECTIONS[i], i))}</View>
+          <View style={styles.col}>{[0, 2, 4].map((i) => renderSection(SECTIONS[i], i))}</View>
           <View style={styles.col}>{[1, 3].map((i) => renderSection(SECTIONS[i], i))}</View>
         </View>
       ) : (

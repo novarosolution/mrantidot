@@ -20,6 +20,9 @@ import { activityRouter } from './activity.routes';
 import { broadcastRouter } from './broadcast.routes';
 import { searchRouter } from './search.routes';
 import { payrollRouter } from './payroll.routes';
+import { businessRouter } from './business.routes';
+import { officeRouter } from './office.routes';
+import { amcRouter } from './amc.routes';
 import { activityLog } from '../middleware/activityLog';
 
 export const apiRouter = Router();
@@ -43,6 +46,10 @@ apiRouter.use('/admin/broadcast', broadcastRouter);
 apiRouter.use('/admin/search', searchRouter);
 // Payouts + pay adjustments; GET /admin/payroll itself falls through to the admin router.
 apiRouter.use('/admin/payroll', payrollRouter);
+// Inquiries, reminders, expenses, material given to technicians and the business overview.
+apiRouter.use('/admin/business', businessRouter);
+apiRouter.use('/admin/office', officeRouter);
+apiRouter.use('/admin/amc', amcRouter);
 apiRouter.use('/admin', adminRouter);
 apiRouter.use('/addresses', addressesRouter);
 apiRouter.use('/payment-methods', paymentMethodsRouter);

@@ -229,7 +229,9 @@ export default function AdminDataExportScreen() {
             <View style={styles.flex}>
               <Text style={styles.backupTitle}>JSON backup</Text>
               <Text style={styles.backupSub}>
-                {counting ? 'Counting…' : `${selectedList.length} datasets · ${formatIndianNumber(selectedRows)} rows`}
+                {counting
+                  ? 'Counting…'
+                  : `${selectedList.length} ${selectedList.length === 1 ? 'dataset' : 'datasets'} · ${formatIndianNumber(selectedRows)} ${selectedRows === 1 ? 'row' : 'rows'}`}
               </Text>
             </View>
             <Pressable
@@ -271,7 +273,7 @@ export default function AdminDataExportScreen() {
                       style={({ pressed }) => [styles.pick, pressed && styles.pressed]}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: on }}
-                      accessibilityLabel={`${d.label}, ${d.count} rows. Include in JSON backup`}
+                      accessibilityLabel={`${d.label}, ${d.count} ${d.count === 1 ? 'row' : 'rows'}. Include in JSON backup`}
                     >
                       <View style={[styles.box, on && styles.boxOn]}>{on ? <Check size={14} color={colors.white} strokeWidth={3} /> : null}</View>
                       <View style={styles.sheetCopy}>

@@ -187,6 +187,7 @@ export function TableText({
   mono,
   lines = 1,
   color,
+  align,
 }: {
   children: ReactNode;
   strong?: boolean;
@@ -194,11 +195,20 @@ export function TableText({
   mono?: boolean;
   lines?: number;
   color?: string;
+  /** Text alignment inside the cell (number columns use 'right'). */
+  align?: 'left' | 'center' | 'right';
 }) {
   return (
     <Text
       numberOfLines={lines}
-      style={[styles.text, strong && styles.textStrong, muted && styles.textMuted, mono && styles.textMono, color ? { color } : null]}
+      style={[
+        styles.text,
+        strong && styles.textStrong,
+        muted && styles.textMuted,
+        mono && styles.textMono,
+        color ? { color } : null,
+        align ? { textAlign: align } : null,
+      ]}
     >
       {children}
     </Text>
@@ -206,11 +216,28 @@ export function TableText({
 }
 
 /** Title + caption stacked in one cell. */
-export function TableTwoLine({ title, sub, strong = true }: { title: ReactNode; sub?: ReactNode; strong?: boolean }) {
+export function TableTwoLine({
+  title,
+  sub,
+  strong = true,
+  align,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  strong?: boolean;
+  /** Pass 'right' in a right-aligned (number) column so the caption lines up under the value. */
+  align?: 'left' | 'center' | 'right';
+}) {
   return (
     <View style={styles.twoLine}>
-      <TableText strong={strong}>{title}</TableText>
-      {sub ? <TableText muted>{sub}</TableText> : null}
+      <TableText strong={strong} align={align}>
+        {title}
+      </TableText>
+      {sub ? (
+        <TableText muted align={align}>
+          {sub}
+        </TableText>
+      ) : null}
     </View>
   );
 }

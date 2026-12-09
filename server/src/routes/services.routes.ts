@@ -127,7 +127,8 @@ servicesRouter.get(
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const service = await Service.findById(req.params.id);
-    if (!service || !service.active) {
+    // Customers only see live services; admins still open switched-off ones (the edit screen loads these).
+    if (!service || (!service.active && getOptionalUser(req)?.role !== 'admin')) {
       throw new AppError(404, 'Service not found');
     }
     const stats = await getServiceStats(req.params.id);
@@ -142,7 +143,8 @@ servicesRouter.get(
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const service = await Service.findById(req.params.id);
-    if (!service || !service.active) {
+    // Customers only see live services; admins still open switched-off ones (the edit screen loads these).
+    if (!service || (!service.active && getOptionalUser(req)?.role !== 'admin')) {
       throw new AppError(404, 'Service not found');
     }
 

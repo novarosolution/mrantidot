@@ -122,7 +122,7 @@ export default function AdminTechniciansScreen() {
         key: 'name',
         title: 'Technician',
         flex: 1.6,
-        minWidth: 200,
+        minWidth: 180,
         sortable: true,
         defaultOrder: 'asc',
         render: (t) => (
@@ -134,7 +134,7 @@ export default function AdminTechniciansScreen() {
           </View>
         ),
       },
-      { key: 'phone', title: 'Phone', width: 132, render: (t) => <TableText>{t.phone || '—'}</TableText> },
+      { key: 'phone', title: 'Phone', width: 124, render: (t) => <TableText>{t.phone || '—'}</TableText> },
       {
         key: 'status',
         title: 'Status',
@@ -164,23 +164,23 @@ export default function AdminTechniciansScreen() {
       },
       {
         key: 'active',
-        title: 'Active jobs',
-        width: 104,
+        title: 'Active',
+        width: 84,
         align: 'right',
         render: (t) => <TableText strong>{formatIndianNumber(t.activeJobs ?? 0)}</TableText>,
       },
       {
         key: 'jobs',
-        title: 'Jobs done',
-        width: 104,
+        title: 'Done',
+        width: 84,
         align: 'right',
         sortable: true,
         render: (t) => <TableText strong>{formatIndianNumber(t.completedJobs ?? t.jobsDone ?? 0)}</TableText>,
       },
       {
         key: 'rating',
-        title: 'Rating',
-        width: 118,
+        title: 'Shown rating',
+        width: 140,
         sortable: true,
         render: (t) => {
           const shown = technicianDisplayRating(t);
@@ -188,7 +188,7 @@ export default function AdminTechniciansScreen() {
           return (
             <TableTwoLine
               title={shown > 0 ? `★ ${shown.toFixed(1)}` : '—'}
-              sub={real != null ? `Reviews ${real.toFixed(1)}` : 'No reviews'}
+              sub={real != null ? `Reviews avg ${real.toFixed(1)}` : 'No reviews yet'}
               strong
             />
           );

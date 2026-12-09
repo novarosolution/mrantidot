@@ -17,6 +17,10 @@ import { AdminAddLeaveSheet } from '@/components/admin/AdminAddLeaveSheet';
 import { istTodayKey } from '@/components/admin/DateRangePicker';
 import { AdminListShell } from '@/components/kit/AdminListShell';
 import { AdminFilterChips, AdminSearchField } from '@/components/kit/AdminPageKit';
+import { SegmentedTabs } from '@/components/kit/SegmentedTabs';
+import { BizPill } from '@/components/admin/business/BizKit';
+import { openExternalUrl } from '@/lib/contact';
+import { mediaUrl } from '@/lib/images';
 import { GlassPanel } from '@/components/kit/GlassScreenKit';
 import { formatDayKey } from '@/components/kit/format';
 import { Button } from '@/components/ui/Button';
@@ -117,6 +121,8 @@ export default function AdminLeaveScreen() {
   const [status, setStatus] = useState<LeaveStatusFilter>('pending');
   const [type, setType] = useState<string>('');
   const [dateValue, setDateValue] = useState<DateRangeValue>({ preset: 'all' });
+  // "Today": who is on leave / asked for leave covering today. "Date range": any days (default: all).
+  const [view, setView] = useState<'today' | 'range'>('range');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const [typeOpen, setTypeOpen] = useState(false);
@@ -126,7 +132,7 @@ export default function AdminLeaveScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const today = istTodayKey();
 
-  const range = resolveDateRange(dateValue);
+  const range = view === 'today' ? { from: today, to: today } : resolveDateRange(dateValue);
   const query = useMemo(
     () => ({
       status,
@@ -280,6 +286,7 @@ export default function AdminLeaveScreen() {
               {l.reason || 'No reason given'}
             </TableText>
             {l.adminNote ? <TableText muted lines={2}>{`Note: ${l.adminNote}`}</TableText> : null}
+            {l.documentUrl ? <BizPill label="View document" onPress={() => openExternalUrl(mediaUrl(l.documentUrl))} /> : null}
           </View>
         ),
       },
@@ -312,13 +319,27 @@ export default function AdminLeaveScreen() {
 
   const header = (
     <View style={styles.header}>
+      <SegmentedTabs
+        tabs={[
+          { key: 'today', label: 'Today' },
+          { key: 'range', label: 'Date range' },
+        ]}
+        selected={view}
+        onSelect={(k) => {
+          setView(k as 'today' | 'range');
+          if (k === 'today') setStatus('all');
+        }}
+      />
+      <View style={styles.tabGap} />
       <AdminSearchField value={search} onChangeText={setSearch} placeholder="Search technician name or phone" />
       <AdminFilterChips
         chips={FILTERS.map((f) => ({ key: f.key, label: counts ? `${f.label} ${counts[f.key] ?? 0}` : f.label }))}
         selected={status}
         onSelect={(key) => setStatus(key as LeaveStatusFilter)}
       />
-      <DateRangePicker value={dateValue} onChange={(v) => setDateValue(v)} presets={FILTER_RANGE_PRESETS} allowFuture caption={false} />
+      {view === 'range' ? (
+        <DateRangePicker value={dateValue} onChange={(v) => setDateValue(v)} presets={FILTER_RANGE_PRESETS} allowFuture caption={false} />
+      ) : null}
       <FilterRow>
         <FilterButton
           label="Type"
@@ -347,7 +368,9 @@ export default function AdminLeaveScreen() {
         noun="requests"
         emptyTitle={status === 'all' ? 'No leave requests' : `No ${status} requests`}
         emptyMessage={
-          status === 'pending'
+          view === 'today'
+            ? 'No leave requests for today'
+            : status === 'pending'
             ? 'New time-off requests from technicians show up here. To record leave yourself, use Add leave.'
             : undefined
         }
@@ -367,6 +390,11 @@ export default function AdminLeaveScreen() {
               {l.source === 'admin' ? ' · added by admin' : ''}
             </Text>
             {l.reason ? <Text style={styles.reason}>{l.reason}</Text> : null}
+            {l.documentUrl ? (
+              <View style={styles.docRow}>
+                <BizPill label="View document" onPress={() => openExternalUrl(mediaUrl(l.documentUrl))} />
+              </View>
+            ) : null}
             {l.adminNote ? <Text style={styles.note}>Note: {l.adminNote}</Text> : null}
             {decidedLine(l) ? <Text style={styles.decided}>{decidedLine(l)}</Text> : null}
             {decisionButtons(l, false)}
@@ -444,6 +472,8 @@ export default function AdminLeaveScreen() {
 }
 
 const styles = StyleSheet.create({
+  tabGap: { height: spacing.sm },
+  docRow: { flexDirection: 'row', marginTop: 6 },
   header: { paddingTop: spacing.xs },
   card: { borderRadius: premium.radiusCard, marginBottom: spacing.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

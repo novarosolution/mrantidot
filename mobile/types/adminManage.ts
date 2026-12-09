@@ -84,6 +84,8 @@ export type TechnicianFitReport = {
 
 export type AdminLeaveRowV2 = AdminLeaveRow & {
   source?: 'technician' | 'admin';
+  /** Supporting document photo (medical certificate…). */
+  documentUrl?: string;
   cancelledBy?: string;
   cancelledByName?: string;
   cancelledAt?: string;

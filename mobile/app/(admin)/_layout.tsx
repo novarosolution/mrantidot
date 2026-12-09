@@ -57,6 +57,17 @@ export default function AdminLayout() {
       <Stack.Screen name="reviews" />
       <Stack.Screen name="leave" />
       <Stack.Screen name="payroll" />
+      <Stack.Screen name="business" />
+      <Stack.Screen name="inquiries" />
+      <Stack.Screen name="reminders" />
+      <Stack.Screen name="expenses" />
+      <Stack.Screen name="material" />
+      <Stack.Screen name="service-desk" />
+      <Stack.Screen name="outstanding" />
+      <Stack.Screen name="invoices" />
+      <Stack.Screen name="audits" />
+      <Stack.Screen name="audit-edit" />
+      <Stack.Screen name="employees" />
     </Stack>
   );
 

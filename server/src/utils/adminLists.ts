@@ -225,7 +225,8 @@ export async function listTechnicians(query: Query) {
               _id: '$technicianId',
               activeJobs: { $sum: { $cond: [{ $in: ['$status', ACTIVE_JOB_STATUSES] }, 1, 0] } },
               completedJobs: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
-              lastJobDate: { $max: '$schedule.date' },
+              // Last real visit: a cancelled booking was never a job.
+              lastJobDate: { $max: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$schedule.date', null] } },
             },
           },
         ])
@@ -333,7 +334,8 @@ export async function technicianDetail(idRaw: unknown, monthRaw: unknown) {
     byStatus[String(row._id)] = row.count;
     totalJobs += row.count;
     if (row._id === 'completed') earnings = Math.round(row.earnings);
-    if (row.lastJobDate && (!lastJobDate || row.lastJobDate > lastJobDate)) lastJobDate = row.lastJobDate;
+    // Last real visit: a cancelled booking was never a job.
+    if (row._id !== 'cancelled' && row.lastJobDate && (!lastJobDate || row.lastJobDate > lastJobDate)) lastJobDate = row.lastJobDate;
   }
 
   const calendar: Record<string, number> = {};
@@ -442,6 +444,7 @@ type CustomerTag = 'active' | 'inactive' | 'vip';
  */
 export function customerTag(
   bookingCount: number,
+  completedCount: number,
   totalSpend: number,
   vip: { vipSpend: number; vipBookings: number },
   override?: VipOverride | null,
@@ -449,10 +452,15 @@ export function customerTag(
   if (override === 'vip') return 'vip';
   if (bookingCount === 0) return 'inactive';
   if (override === 'not_vip') return 'active';
+  // Spend counts completed jobs only, so the "N bookings" side does too: cancelled or still-open bookings
+  // don't make a customer VIP.
   const bySpend = vip.vipSpend > 0 && totalSpend >= vip.vipSpend;
-  const byCount = vip.vipBookings > 0 && bookingCount >= vip.vipBookings;
+  const byCount = vip.vipBookings > 0 && completedCount >= vip.vipBookings;
   return bySpend || byCount ? 'vip' : 'active';
 }
+
+/** Bookings not finished and not cancelled: their bill is still to come. */
+const OPEN_BOOKING_STATUSES = ['pending', 'confirmed', 'in_progress', 'awaiting_verification'];
 
 const CUSTOMER_STATUSES = ['all', 'active', 'inactive', 'vip', 'disabled', 'new'] as const;
 
@@ -472,12 +480,23 @@ export async function listCustomers(query: Query) {
 
   const [customers, statsRows] = await Promise.all([
     User.find({ role: 'customer' }).lean<Record<string, unknown>[]>(),
-    Booking.aggregate<{ _id: Types.ObjectId; bookingCount: number; totalSpend: number; lastBookingAt?: Date }>([
+    Booking.aggregate<{
+      _id: Types.ObjectId;
+      bookingCount: number;
+      completedCount: number;
+      cancelledCount: number;
+      totalSpend: number;
+      openValue: number;
+      lastBookingAt?: Date;
+    }>([
       {
         $group: {
           _id: '$customerId',
           bookingCount: { $sum: 1 },
+          completedCount: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+          cancelledCount: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
           totalSpend: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, '$amount.total', 0] } },
+          openValue: { $sum: { $cond: [{ $in: ['$status', OPEN_BOOKING_STATUSES] }, '$amount.total', 0] } },
           lastBookingAt: { $max: '$createdAt' },
         },
       },
@@ -506,9 +525,10 @@ export async function listCustomers(query: Query) {
   const rows: Row[] = customers.map((c) => {
     const s = stats.get(String(c._id));
     const bookingCount = s?.bookingCount ?? 0;
+    const completedCount = s?.completedCount ?? 0;
     const totalSpend = s?.totalSpend ?? 0;
     const override = c.vipOverride === 'vip' || c.vipOverride === 'not_vip' ? c.vipOverride : null;
-    const tag = customerTag(bookingCount, totalSpend, vipRule, override);
+    const tag = customerTag(bookingCount, completedCount, totalSpend, vipRule, override);
     const created = c.createdAt instanceof Date ? c.createdAt.getTime() : 0;
     const tags = Array.isArray(c.tags) ? (c.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [];
     const text = [c.name, c.email, c.city, ...tags].filter((x): x is string => typeof x === 'string');
@@ -521,7 +541,10 @@ export async function listCustomers(query: Query) {
       json: {
         ...leanUserJson(c),
         bookingCount,
+        completedCount,
+        cancelledCount: s?.cancelledCount ?? 0,
         totalSpend,
+        openValue: s?.openValue ?? 0,
         lastBookingAt: s?.lastBookingAt,
         statusTag: tag,
         tags,
@@ -606,6 +629,8 @@ export async function customerDetail(idRaw: unknown) {
     getBusinessSettings(),
   ]);
   const totalSpend = bookings.reduce((sum, b) => sum + (b.status === 'completed' ? (b.amount?.total ?? 0) : 0), 0);
+  const completedCount = bookings.filter((b) => b.status === 'completed').length;
+  const openValue = bookings.reduce((sum, b) => sum + (OPEN_BOOKING_STATUSES.includes(b.status) ? (b.amount?.total ?? 0) : 0), 0);
 
   return {
     // Includes the admin-only notes (newest first), tags and VIP override.
@@ -613,7 +638,10 @@ export async function customerDetail(idRaw: unknown) {
     bookings: bookings.map((b) => formatBooking(b)),
     totalSpend,
     bookingCount: bookings.length,
-    statusTag: customerTag(bookings.length, totalSpend, settings.customers, customer.vipOverride),
+    completedCount,
+    cancelledCount: bookings.filter((b) => b.status === 'cancelled').length,
+    openValue,
+    statusTag: customerTag(bookings.length, completedCount, totalSpend, settings.customers, customer.vipOverride),
     lastBookingAt: bookings[0]?.createdAt,
   };
 }

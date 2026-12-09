@@ -1,5 +1,19 @@
 import type { Service, ServiceOption } from '@/types/api';
 
+/** Services priced per sq ft (price ₹1–50): bird netting, silo and pre/post-construction termite. Same rule as the website. */
+export function isPerSqftService(s: Pick<Service, 'basePrice' | 'serviceTypes'>): boolean {
+  return s.basePrice > 0 && s.basePrice <= 50 && (['bird', 'silo', 'termite'] as const).some((t) => s.serviceTypes?.includes(t));
+}
+
+/** Largest area a per-sq-ft booking can be priced for (same cap as the API and website). */
+export const MAX_SQFT = 1_000_000;
+
+/** Typed area → whole sq ft: "1,200" → 1200; anything that isn't a positive number → 0. */
+export function parseAreaSqft(text: string): number {
+  const n = Math.round(Number(text.replace(/[,\s]/g, '')));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_SQFT) : 0;
+}
+
 /** Lowest price a customer can book this service for — the cheapest size, else the base price. */
 export function serviceStartPrice(s: Pick<Service, 'basePrice' | 'options'>): number {
   const prices = (s.options ?? []).map((o) => o.price).filter((p) => Number.isFinite(p) && p > 0);

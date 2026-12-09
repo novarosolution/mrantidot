@@ -254,7 +254,7 @@ export const CustomersSection = memo(function CustomersSection({
         formatPreset={(n) => formatRupeeFull(n)}
       />
       <NumberField
-        label="VIP after number of bookings"
+        label="VIP after number of completed jobs"
         value={customers.vipBookings}
         onChange={(vipBookings) => set({ vipBookings })}
         min={0}
@@ -263,8 +263,8 @@ export const CustomersSection = memo(function CustomersSection({
       />
       <View style={styles.sample}>
         <Text style={styles.sampleText}>
-          A customer is <Text style={styles.sampleTotal}>VIP</Text> once they spend {formatRupeeFull(customers.vipSpend)} or
-          book {customers.vipBookings} {customers.vipBookings === 1 ? 'time' : 'times'}.
+          A customer is <Text style={styles.sampleTotal}>VIP</Text> once completed jobs reach {formatRupeeFull(customers.vipSpend)} or
+          they have {customers.vipBookings} completed {customers.vipBookings === 1 ? 'job' : 'jobs'} (cancelled ones don’t count).
         </Text>
       </View>
     </>

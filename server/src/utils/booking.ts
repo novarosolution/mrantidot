@@ -43,6 +43,18 @@ export function priceBooking(parts: { base: number; coupon: number; adjustments?
 }
 
 /** Checkout price: a coupon is checked like the customer typed it (active, expiry, minimum order, uses). */
+/** Largest area a booking can be priced for. */
+export const MAX_SQFT = 1_000_000;
+
+/**
+ * Area-priced services — bird netting, silo and pre/post-construction termite — whose price (₹1–50) is per sq ft.
+ * Same rule as the website and the app (serviceDisplay.isPerSqftService).
+ */
+export function isPerSqftService(service: Pick<IService, 'basePrice' | 'serviceTypes'>): boolean {
+  const types: string[] = service.serviceTypes ?? [];
+  return service.basePrice > 0 && service.basePrice <= 50 && ['bird', 'silo', 'termite'].some((t) => types.includes(t));
+}
+
 export async function computeAmount(basePrice: number, couponCode?: string, gstPercent?: number): Promise<BookingAmount> {
   const pct = gstPercent ?? (await getBusinessSettings()).tax.gstPercent;
   const coupon = Math.min(basePrice, await couponValue(couponCode, basePrice));

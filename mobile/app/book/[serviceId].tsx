@@ -28,6 +28,7 @@ import { ServiceThumb } from '@/components/kit/ServiceThumb';
 import { formatRupeeFull } from '@/components/kit/format';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { ListEmptyRetry } from '@/components/ui/ListEmptyRetry';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
 import { PressableScale } from '@/components/ui/PressableScale';
@@ -45,7 +46,7 @@ import { useBookingCopy } from '@/lib/schedule-copy';
 import { useCustomerUiCopy } from '@/lib/customer-ui-copy';
 import { fillCopy } from '@/constants/customerUiCopy';
 import { formatPhoneDisplay } from '@/lib/profile-display';
-import { findOption, formatDuration, serviceDurationMins, servicePriceFor } from '@/lib/serviceDisplay';
+import { findOption, formatDuration, isPerSqftService, parseAreaSqft, serviceDurationMins, servicePriceFor } from '@/lib/serviceDisplay';
 import { safeGoBack, customerRoutes, sharedRoutes, appPush, appReplace } from '@/lib/routes';
 import { uploadImages, type PickedImage } from '@/lib/upload';
 import { appToast } from '@/lib/toast';
@@ -95,6 +96,8 @@ export default function BookCartScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [optionKey, setOptionKey] = useState<string | null>(optionParam ?? null);
+  const [areaText, setAreaText] = useState('');
+  const [areaFlag, setAreaFlag] = useState(false);
   const [schedule, setSchedule] = useState<CartSchedule>(initialSchedule);
   const [slotConfirmed, setSlotConfirmed] = useState(false);
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -204,7 +207,11 @@ export default function BookCartScreen() {
   }, [service, optionKey, propertyType]);
 
   const option = service ? findOption(service, optionKey) : undefined;
-  const basePrice = service ? servicePriceFor(service, optionKey) : 0;
+  /** Per-sq-ft services (bird netting, silo, construction termite) are priced as rate × the area typed in the cart. */
+  const perSqft = service ? (service.options?.length ?? 0) === 0 && isPerSqftService(service) : false;
+  const areaSqft = perSqft ? parseAreaSqft(areaText) : 0;
+  const areaLabel = `${areaSqft.toLocaleString('en-IN')} sq ft`;
+  const basePrice = service ? (perSqft ? Math.round(service.basePrice * areaSqft) : servicePriceFor(service, optionKey)) : 0;
   const gst = settings.tax.gstPercent;
   const pricing = useMemo(
     () => (service ? computePricing(basePrice, coupon, offers, gst) : null),
@@ -237,7 +244,16 @@ export default function BookCartScreen() {
   }
 
   /** The bar's one button walks the customer through whatever is still missing, then submits. */
-  const nextStep: { label: string; run: () => void } = !addressReady
+  const nextStep: { label: string; run: () => void } = perSqft && areaSqft === 0
+    ? {
+        label: 'Enter the area',
+        run: () => {
+          haptic('warning');
+          if (!getReducedMotion()) shakeAnimation(ctaShake).start();
+          setAreaFlag(true);
+        },
+      }
+    : !addressReady
     ? { label: copy.cartStepAddress, run: () => openStep('address') }
     : !slotConfirmed
       ? { label: copy.cartStepSlot, run: () => openStep('slot') }
@@ -260,6 +276,10 @@ export default function BookCartScreen() {
 
   async function confirm() {
     if (!service || !pricing) return;
+    if (perSqft && areaSqft === 0) {
+      setAreaFlag(true);
+      return;
+    }
     const problem = scheduleProblem(schedule, settings, copy);
     if (problem) {
       haptic('warning');
@@ -310,6 +330,7 @@ export default function BookCartScreen() {
         propertyType,
         ...(contact ? { visitContact: contact } : {}),
         ...(option ? { optionKey: option.key } : {}),
+        ...(perSqft ? { areaSqft } : {}),
         ...(addressId ? { addressId } : { address: typedAddress.trim() }),
         paymentMethod,
         couponCode: coupon.trim() || undefined,
@@ -320,7 +341,7 @@ export default function BookCartScreen() {
         pathname: sharedRoutes.bookSuccess,
         params: {
           bookingId: data.booking.id,
-          serviceName: option ? `${service.name} · ${option.label}` : service.name,
+          serviceName: option ? `${service.name} · ${option.label}` : perSqft ? `${service.name} · ${areaLabel}` : service.name,
           schedule: scheduleSummary,
           total: String(data.booking.amount?.total ?? pricing.total),
           payment: paymentLabel(paymentMethod, settings),
@@ -400,9 +421,13 @@ export default function BookCartScreen() {
                   <Text style={styles.itemName} numberOfLines={2}>
                     {service.name}
                   </Text>
-                  <Text style={styles.itemMeta}>{option ? `${option.label} · ${duration}` : duration}</Text>
+                  <Text style={styles.itemMeta}>
+                    {option ? `${option.label} · ${duration}` : perSqft && areaSqft > 0 ? `${areaLabel} · ${duration}` : duration}
+                  </Text>
                 </View>
-                <Text style={styles.itemPrice}>{formatRupeeFull(basePrice)}</Text>
+                <Text style={styles.itemPrice}>
+                  {perSqft && areaSqft === 0 ? `${formatRupeeFull(service.basePrice)} / sq ft` : formatRupeeFull(basePrice)}
+                </Text>
               </View>
               <View style={styles.itemLinks}>
                 {(service.options?.length ?? 0) > 0 ? (
@@ -425,6 +450,26 @@ export default function BookCartScreen() {
                   <Text style={styles.link}>{copy.cartAddMore}</Text>
                 </Pressable>
               </View>
+              {perSqft ? (
+                <View style={styles.areaBox}>
+                  <Input
+                    label="Area to treat (sq ft)"
+                    value={areaText}
+                    onChangeText={(t) => {
+                      setAreaText(t.replace(/[^0-9,]/g, '').slice(0, 9));
+                      setAreaFlag(false);
+                    }}
+                    placeholder="e.g. 1200"
+                    keyboardType="number-pad"
+                    error={areaFlag && areaSqft === 0 ? 'Enter the area to see your price.' : undefined}
+                    hint={
+                      areaSqft > 0
+                        ? `${formatRupeeFull(service.basePrice)} × ${areaLabel} = ${formatRupeeFull(basePrice)} before GST`
+                        : `${formatRupeeFull(service.basePrice)} per sq ft`
+                    }
+                  />
+                </View>
+              ) : null}
             </View>
           </FadeSlideIn>
 
@@ -693,6 +738,7 @@ const styles = StyleSheet.create({
   },
   linkHit: { minHeight: 44, justifyContent: 'center' },
   addMore: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto' },
+  areaBox: { paddingHorizontal: 14, paddingBottom: 14 },
   link: { ...typeScale.bodyStrong, color: ui.brand },
   linkStrong: { ...typeScale.bodyStrong, fontFamily: typeScale.button.fontFamily, color: ui.text, textDecorationLine: 'underline' },
   linkUnderline: { ...typeScale.captionStrong, color: ui.text, textDecorationLine: 'underline' },

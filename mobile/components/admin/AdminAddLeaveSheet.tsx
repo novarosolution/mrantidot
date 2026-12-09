@@ -1,6 +1,6 @@
-import { CalendarOff, Search, TriangleAlert, X } from 'lucide-react-native';
+import { Camera, CalendarOff, CloudUpload, ImagePlus, Search, TriangleAlert, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { addDaysKey, daysInclusive, formatDayKey, formatRangeLabel, istTodayKey } from '@/components/admin/DateRangePicker';
 import { InlineCalendar, type CalendarValue } from '@/components/admin/InlineCalendar';
@@ -12,7 +12,10 @@ import { Spinner } from '@/components/ui/Spinner';
 import { colors, fonts, spacing, typeScale, ui } from '@/constants/theme';
 import { api, getApiErrorMessage, screenLoadConfig } from '@/lib/api';
 import { useBusinessSettings } from '@/lib/businessSettings';
+import { mediaUrl } from '@/lib/images';
 import { haptic } from '@/lib/motion';
+import { pickImageFromCamera, pickImagesFromLibrary } from '@/lib/pickImages';
+import { uploadImage } from '@/lib/upload';
 import { adminRoutes, appPush } from '@/lib/routes';
 import { IS_WEB } from '@/lib/webAdmin';
 import type { User } from '@/types/api';
@@ -53,6 +56,8 @@ export function AdminAddLeaveSheet({
   const [range, setRange] = useState<CalendarValue>({});
   const [type, setType] = useState(types[0]?.key ?? 'casual');
   const [note, setNote] = useState('');
+  const [doc, setDoc] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ jobs: LeaveJobConflict[]; name: string; dates: string } | null>(null);
   // Technician picker (only without a preselected technician).
@@ -69,6 +74,7 @@ export function AdminAddLeaveSheet({
     setRange({ from: start, to: start });
     setType(types[0]?.key ?? 'casual');
     setNote('');
+    setDoc(null);
     setBusy(false);
     setDone(null);
     setQuery('');
@@ -99,15 +105,28 @@ export function AdminAddLeaveSheet({
   const from = range.from;
   const to = range.to ?? range.from;
   const days = from && to ? daysInclusive(from, to) : 0;
-  const canSave = Boolean(tech && from && to && type && !busy);
+  const canSave = Boolean(tech && from && to && type && !busy && !uploading);
+
+  async function pickDoc(source: 'library' | 'camera') {
+    const picked = source === 'camera' ? await pickImageFromCamera() : (await pickImagesFromLibrary(1))[0];
+    if (!picked) return;
+    setUploading(true);
+    try {
+      setDoc(await uploadImage(picked.uri, undefined, picked.mimeType));
+    } catch (err) {
+      Toast.show({ type: 'error', text1: err instanceof Error ? err.message : 'Upload failed' });
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submit() {
-    if (!tech || !from || !to || busy) return;
+    if (!tech || !from || !to || busy || uploading) return;
     setBusy(true);
     try {
       const { data } = await api.post<AdminLeaveCreateResponse>(
         '/leave/admin',
-        { technicianId: tech.id, from, to, type, ...(note.trim() ? { note: note.trim() } : {}) },
+        { technicianId: tech.id, from, to, type, ...(note.trim() ? { note: note.trim() } : {}), ...(doc ? { documentUrl: doc } : {}) },
         { skipErrorToast: true },
       );
       haptic('success');
@@ -328,6 +347,45 @@ export function AdminAddLeaveSheet({
             />
           </View>
 
+          <View style={styles.block}>
+            <Text style={styles.label}>Supporting document (optional)</Text>
+            <Text style={styles.docHint}>Upload medical certificate, etc.</Text>
+            {doc ? (
+              <View style={styles.docPreview}>
+                <Image source={{ uri: mediaUrl(doc) }} style={styles.docImage} resizeMode="cover" />
+                <Pressable onPress={() => setDoc(null)} style={styles.docRemove} accessibilityRole="button" accessibilityLabel="Remove document" hitSlop={8}>
+                  <X size={14} color={colors.white} strokeWidth={3} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  onPress={() => void pickDoc('library')}
+                  disabled={uploading}
+                  style={({ pressed }) => [styles.docDrop, pressed && { opacity: 0.75 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tap to upload image"
+                >
+                  {uploading ? <Spinner /> : <CloudUpload size={30} color={ui.textTertiary} strokeWidth={1.8} />}
+                  <Text style={styles.docDropTitle}>{uploading ? 'Uploading…' : 'Tap to upload image'}</Text>
+                  <Text style={styles.docHint}>JPG, PNG files up to 10 MB</Text>
+                </Pressable>
+                {!IS_WEB ? (
+                  <View style={styles.docButtons}>
+                    <Pressable onPress={() => void pickDoc('camera')} disabled={uploading} style={styles.docBtn} accessibilityRole="button" accessibilityLabel="Camera">
+                      <Camera size={18} color={colors.amberInk} />
+                      <Text style={styles.docBtnText}>Camera</Text>
+                    </Pressable>
+                    <Pressable onPress={() => void pickDoc('library')} disabled={uploading} style={styles.docBtn} accessibilityRole="button" accessibilityLabel="Gallery">
+                      <ImagePlus size={18} color={colors.amberInk} />
+                      <Text style={styles.docBtnText}>Gallery</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
+
           <View style={styles.info}>
             <CalendarOff size={16} color={ui.textSecondary} strokeWidth={2.2} />
             <Text style={styles.infoText}>
@@ -355,6 +413,45 @@ export function AdminAddLeaveSheet({
 }
 
 const styles = StyleSheet.create({
+  docHint: { fontFamily: fonts.body, fontSize: 12, color: ui.textTertiary, marginBottom: 6 },
+  docDrop: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ui.border,
+    borderRadius: 16,
+    paddingVertical: 18,
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FAFAF9',
+  },
+  docDropTitle: { fontFamily: fonts.bodySemi, fontSize: 14, color: ui.textSecondary },
+  docButtons: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  docBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#F3DFA6',
+    backgroundColor: '#FFFBEE',
+    borderRadius: 12,
+    paddingVertical: 11,
+  },
+  docBtnText: { fontFamily: fonts.bodySemi, fontSize: 13.5, color: colors.amberInk },
+  docPreview: { alignSelf: 'flex-start', position: 'relative' },
+  docImage: { width: 160, height: 110, borderRadius: 12, backgroundColor: ui.border },
+  docRemove: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   head: { paddingHorizontal: spacing.md + 4, paddingTop: 4, paddingBottom: 4 },
   title: { ...typeScale.section, fontSize: 19, lineHeight: 25, color: ui.text },
   sub: { ...typeScale.caption, marginTop: 4, color: ui.textSecondary },

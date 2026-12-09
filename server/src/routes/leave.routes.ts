@@ -398,6 +398,13 @@ leaveRouter.post(
   body('to').matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('Pick the last day'),
   body('type').optional().isString().trim(),
   body('note').optional({ nullable: true }).isString().trim().isLength({ max: 500 }).withMessage('Keep the note under 500 characters'),
+  body('documentUrl')
+    .optional({ values: 'falsy' })
+    .isString()
+    .trim()
+    .isLength({ max: 500 })
+    .matches(/^(\/uploads\/|https?:\/\/)/)
+    .withMessage('Upload the document photo again'),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const from = optionalDateKey(req.body.from, 'from')!;
@@ -441,6 +448,7 @@ leaveRouter.post(
       status: 'approved',
       source: 'admin',
       adminNote: note,
+      ...(typeof req.body.documentUrl === 'string' && req.body.documentUrl.trim() ? { documentUrl: req.body.documentUrl.trim() } : {}),
       decidedBy: new Types.ObjectId(req.user!.id),
       decidedAt: new Date(),
     });
