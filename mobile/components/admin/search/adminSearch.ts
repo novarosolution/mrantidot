@@ -4,8 +4,11 @@ import {
   ArchiveRestore,
   BriefcaseBusiness,
   CalendarCheck,
+  BellRing,
+  CalendarClock,
   CalendarOff,
   CalendarPlus,
+  Headset,
   ChartColumn,
   DatabaseBackup,
   Globe,
@@ -24,6 +27,7 @@ import {
   UsersRound,
   Wallet,
   type LucideIcon,
+  Zap,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getApiErrorMessage, screenLoadConfig } from '@/lib/api';
@@ -250,6 +254,10 @@ export function quickActions(opts: { openShortcuts?: () => void } = {}): QuickAc
     { key: 'go-notifications', label: 'Notifications', icon: Bell, keywords: 'inbox alerts', run: () => openAdminSection(adminRoutes.notifications) },
     { key: 'go-activity', label: 'Activity log', icon: ScrollText, keywords: 'audit history changes', run: () => openAdminSection(adminRoutes.activity) },
     { key: 'go-users', label: 'Users', icon: UserCog, keywords: 'admins accounts', run: () => openAdminSection(adminRoutes.users) },
+    { key: 'go-quick-actions', label: 'Quick actions', icon: Zap, keywords: 'enquiry employee invoice leave entry status shortcuts', run: () => openAdminSection(adminRoutes.quickActions) },
+    { key: 'go-reminders', label: 'Reminders', icon: BellRing, keywords: 'renewal payment visit invoice support personal tasks', run: () => openAdminSection(adminRoutes.remindersHub) },
+    { key: 'go-contracts', label: 'Expiry alerts', icon: CalendarClock, keywords: 'amc contract renewal ending soon annual', run: () => openAdminSection(adminRoutes.contracts) },
+    { key: 'go-support', label: 'Support calls', icon: Headset, keywords: 'complaint re-treatment call open closed', run: () => openAdminSection(adminRoutes.support) },
     { key: 'go-leave', label: 'Leave requests', icon: CalendarOff, keywords: 'holiday off', run: () => openAdminSection(adminRoutes.leave) },
     { key: 'go-payroll', label: 'Payroll', icon: Wallet, keywords: 'pay salary earnings', run: () => openAdminSection(adminRoutes.payroll) },
     { key: 'go-website', label: 'Website', icon: Globe, keywords: 'site pages photos', run: () => openAdminSection(adminRoutes.website) },

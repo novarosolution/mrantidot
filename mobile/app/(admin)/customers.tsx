@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { TableText, TableTwoLine, type AdminTableColumn } from '@/components/admin/AdminDataTable';
 import { FilterButton, FilterRow } from '@/components/admin/AdminFilterBar';
 import { AdminPagedList, useAdminPagedList } from '@/components/admin/AdminPagedList';
+import { BizPill } from '@/components/admin/business/BizKit';
 import { formatINR, formatIndianNumber } from '@/components/charts/chartFormat';
 import { AdminActionSheet, type ActionSheetOption } from '@/components/kit/AdminActionSheet';
 import { AdminAddButton } from '@/components/kit/AdminAddButton';
@@ -14,6 +15,7 @@ import { StatusBadge, type BadgeTone } from '@/components/ui/StatusBadge';
 import { colors, fonts, premium, spacing, ui } from '@/constants/theme';
 import { api, screenLoadConfig } from '@/lib/api';
 import { CACHE_TTL } from '@/lib/apiCache';
+import { callPhone } from '@/lib/contact';
 import { adminRoutes, appPush } from '@/lib/routes';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { useStaleFocusRefresh } from '@/lib/useStaleFocusRefresh';
@@ -173,7 +175,12 @@ export default function AdminCustomersScreen() {
         ),
       },
       { key: 'phone', title: 'Phone', width: 136, render: (c) => <TableText>{c.phone || '—'}</TableText> },
-      { key: 'city', title: 'City', width: 118, render: (c) => <TableText muted>{c.city || '—'}</TableText> },
+      {
+        key: 'city',
+        title: 'City / address',
+        width: 170,
+        render: (c) => <TableTwoLine strong={false} title={c.city || '—'} sub={c.address} />,
+      },
       {
         key: 'bookings',
         title: 'Bookings',
@@ -342,6 +349,15 @@ export default function AdminCustomersScreen() {
                     .join(' · ')}
                 </Text>
                 <TagPills tags={item.tags} />
+                {item.address ? (
+                  <Text style={styles.address} numberOfLines={2}>
+                    {item.address}
+                  </Text>
+                ) : null}
+                <View style={styles.cardActions}>
+                  {item.phone ? <BizPill label="Call" onPress={() => callPhone(item.phone!)} /> : null}
+                  <BizPill label="Details" onPress={() => open(item)} />
+                </View>
               </View>
               <View style={styles.right}>
                 <Text style={styles.spend} numberOfLines={1}>
@@ -388,6 +404,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   name: { fontFamily: fonts.displayExtra, fontSize: 14, color: ui.text },
   meta: { fontFamily: fonts.body, fontSize: 11.5, color: ui.textSecondary, marginTop: 2 },
+  address: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: ui.textSecondary, marginTop: 6, backgroundColor: '#F7F7F5', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
+  cardActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   right: { alignItems: 'flex-end', gap: 6 },
   spend: { fontFamily: fonts.displayExtra, fontSize: 13, color: ui.text },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, flexWrap: 'wrap' },

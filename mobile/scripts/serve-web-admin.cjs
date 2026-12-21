@@ -7,7 +7,8 @@
  *   npm run serve:web-admin    → http://localhost:8090/admin   (WEB_ADMIN_PORT=… to change the port)
  *
  * It lives in scripts/, not in dist/, because export:web-admin empties dist/ on every run.
- * The admin calls the API set by EXPO_PUBLIC_API_URL at export time (mobile/.env).
+ * A production export with no separate API URL calls this same origin (/admin/api, /admin/uploads).
+ * Those paths are proxied to the local API (WEB_ADMIN_API, default http://127.0.0.1:4001).
  */
 const http = require('http');
 const fs = require('fs');
@@ -15,6 +16,41 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..', 'dist');
 const port = Number(process.env.WEB_ADMIN_PORT) || 8090;
+// Same idea as mobile/vercel.json: /admin/api and /admin/uploads are the API, not the SPA.
+// Locally that API is the dev server (override with WEB_ADMIN_API).
+const apiTarget = process.env.WEB_ADMIN_API || 'http://127.0.0.1:4001';
+
+function proxyToApi(req, res, upstreamPath) {
+  let target;
+  try {
+    target = new URL(apiTarget);
+  } catch {
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('WEB_ADMIN_API is not a valid URL');
+  }
+  const lib = target.protocol === 'https:' ? require('https') : http;
+  const headers = { ...req.headers, host: target.host };
+  delete headers['accept-encoding'];
+  const preq = lib.request(
+    {
+      hostname: target.hostname,
+      port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      path: upstreamPath,
+      method: req.method,
+      headers,
+    },
+    (pres) => {
+      res.writeHead(pres.statusCode || 502, pres.headers);
+      pres.pipe(res);
+    },
+  );
+  preq.on('error', (err) => {
+    if (res.headersSent) return res.destroy(err);
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(`API proxy failed (${apiTarget}): ${err.message}`);
+  });
+  req.pipe(preq);
+}
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
@@ -40,6 +76,13 @@ http
       res.writeHead(302, { Location: '/admin' });
       return res.end();
     }
+    const search = new URL(req.url, 'http://x').search || '';
+    if (p === '/admin/api' || p.startsWith('/admin/api/')) {
+      return proxyToApi(req, res, `${p.slice('/admin'.length)}${search}`);
+    }
+    if (p === '/admin/uploads' || p.startsWith('/admin/uploads/')) {
+      return proxyToApi(req, res, `${p.slice('/admin'.length)}${search}`);
+    }
     let file = path.join(root, p);
     if (file !== root && !file.startsWith(root + path.sep)) {
       res.writeHead(403);
@@ -57,8 +100,24 @@ http
       res.writeHead(404);
       return res.end('Not found');
     }
-    res.writeHead(200, { 'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream' });
-    fs.createReadStream(file).pipe(res);
+    res.writeHead(200, {
+      'Content-Type': types[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    });
+    const stream = fs.createReadStream(file);
+    // A rebuild empties dist/ while this server is still running. A missing file must not crash the process.
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Admin is rebuilding. Refresh in a moment.');
+      } else {
+        res.destroy();
+      }
+    });
+    stream.pipe(res);
   })
   .on('error', (err) => {
     console.error(

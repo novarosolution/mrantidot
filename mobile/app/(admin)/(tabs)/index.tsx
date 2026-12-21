@@ -9,8 +9,9 @@ import {
   TopServicesCard,
   type PendingAction,
 } from '@/components/admin/DashboardBlocks';
+import { ClockButton, CrmStrip } from '@/components/admin/amc/CrmBits';
 import { DateRangePicker, addDaysKey, resolveDateRange, type DateRangeValue } from '@/components/admin/DateRangePicker';
-import { formatINRCompact, formatIndianNumber, formatPctDelta } from '@/components/charts/chartFormat';
+import { formatINRShort as formatINRCompact, formatIndianNumber, formatPctDelta } from '@/components/charts/chartFormat';
 import { AdminSectionTitle } from '@/components/kit/AdminListShell';
 import { AdminQuickGrid } from '@/components/kit/AdminPageKit';
 import { AdminScreenHeader } from '@/components/kit/AdminScreenHeader';
@@ -319,6 +320,8 @@ export default function AdminDashboard() {
           Bookings made in this period, by their status now · revenue from jobs completed in it · change vs the
           previous {stats.range.days} {stats.range.days === 1 ? 'day' : 'days'}
         </Text>
+        <ClockButton variant="inline" />
+        <CrmStrip extended />
       </FadeSlideIn>
 
       {wide ? (
@@ -354,7 +357,7 @@ export default function AdminDashboard() {
           <View style={styles.block}>{statusCard}</View>
           <View style={styles.block}>{servicesCard}</View>
           <View style={styles.block}>{leaderCard}</View>
-          <AdminSectionTitle title="Quick actions" hint="Jump straight into daily operations" />
+          <AdminSectionTitle title="Quick actions" hint="Jump straight into daily operations" actionLabel="All actions" onAction={() => appPush(adminRoutes.quickActions)} />
           <AdminQuickGrid items={QUICK_ACTIONS} onPress={(key) => QUICK_ROUTES[key] && appPush(QUICK_ROUTES[key])} />
         </>
       )}

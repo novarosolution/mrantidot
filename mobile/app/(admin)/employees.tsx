@@ -28,7 +28,7 @@ const ATT: Record<AttendanceStatus, { label: string; short: string; tone: BadgeT
   half_day: { label: 'Half day', short: 'HALF', tone: 'sky' },
   absent: { label: 'Absent', short: 'NO', tone: 'danger' },
   leave: { label: 'On leave', short: 'LEAVE', tone: 'info' },
-  not_marked: { label: 'Not marked', short: 'NO', tone: 'neutral' },
+  not_marked: { label: 'Not marked', short: 'Not set', tone: 'neutral' },
 };
 const MARKS: Exclude<AttendanceStatus, 'not_marked'>[] = ['present', 'half_day', 'absent', 'leave'];
 
@@ -232,7 +232,7 @@ export default function AdminEmployeesScreen() {
         width: 150,
         render: (e) => (
           <View style={styles.statusCell}>
-            <StatusBadge label={`${ATT[e.attendance.status].short} · ${ATT[e.attendance.status].label}`} tone={ATT[e.attendance.status].tone} />
+            <StatusBadge label={ATT[e.attendance.status].label} tone={ATT[e.attendance.status].tone} />
             {attLine(e) ? <Text style={styles.small}>{attLine(e)}</Text> : null}
           </View>
         ),
@@ -325,7 +325,7 @@ export default function AdminEmployeesScreen() {
           <AdminDataTable columns={columns} rows={rows} keyExtractor={(e) => `${e.kind}-${e.id}`} onRowPress={openEdit} rowLabel={(e) => `${e.name}, ${e.designation}. Open`} />
         ) : (
           rows.map((e) => (
-            <View key={`${e.kind}-${e.id}`} style={[styles.card, e.attendance.status === 'present' || e.attendance.status === 'half_day' ? styles.cardYes : styles.cardNo]}>
+            <View key={`${e.kind}-${e.id}`} style={[styles.card, e.attendance.status === 'present' || e.attendance.status === 'half_day' ? styles.cardYes : e.attendance.status === 'absent' ? styles.cardNo : undefined]}>
               <Pressable onPress={() => openEdit(e)} style={({ pressed }) => [styles.cardHead, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${e.name}, ${e.designation}`}>
                 <View style={styles.avatar}>
                   <UserRound size={22} color={colors.amberInk} />
@@ -336,13 +336,25 @@ export default function AdminEmployeesScreen() {
                   </Text>
                   <Text style={styles.idPill}>ID: {e.code}</Text>
                 </View>
-                <View style={[styles.yesNo, e.attendance.status === 'present' || e.attendance.status === 'half_day' ? styles.yes : styles.no]}>
+                <View style={[styles.yesNo, e.attendance.status === 'present' || e.attendance.status === 'half_day' ? styles.yes : e.attendance.status === 'absent' ? styles.no : styles.open]}>
                   {e.attendance.status === 'present' || e.attendance.status === 'half_day' ? (
                     <BadgeCheck size={14} color={colors.forest} />
-                  ) : (
+                  ) : e.attendance.status === 'absent' ? (
                     <CircleX size={14} color={colors.error} />
-                  )}
-                  <Text style={[styles.yesNoText, { color: e.attendance.status === 'present' || e.attendance.status === 'half_day' ? colors.forest : colors.error }]}>
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.yesNoText,
+                      {
+                        color:
+                          e.attendance.status === 'present' || e.attendance.status === 'half_day'
+                            ? colors.forest
+                            : e.attendance.status === 'absent'
+                              ? colors.error
+                              : ui.textSecondary,
+                      },
+                    ]}
+                  >
                     {ATT[e.attendance.status].short}
                   </Text>
                 </View>
@@ -650,6 +662,7 @@ const styles = StyleSheet.create({
   yesNo: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 12, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6 },
   yes: { backgroundColor: '#EEF8F1', borderColor: '#BFE3C9' },
   no: { backgroundColor: '#FFF0F0', borderColor: '#F3C2C2' },
+  open: { backgroundColor: '#F6F6F4', borderColor: '#E4E4E0' },
   yesNoText: { fontFamily: fonts.bodyBold, fontSize: 12.5 },
   section: { fontFamily: fonts.bodySemi, fontSize: 14, color: ui.text, marginTop: 12, marginBottom: 6 },
   detail: { flexDirection: 'row', gap: 6, borderRadius: 12, borderWidth: 1, borderColor: '#F3E3B5', backgroundColor: '#FFFBEE', paddingHorizontal: 12, paddingVertical: 9 },

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { SheetModal } from '@/components/ui/SheetModal';
 import { Spinner } from '@/components/ui/Spinner';
 import { StatusBadge, type BadgeTone } from '@/components/ui/StatusBadge';
-import { colors, fonts, spacing, typeScale, ui } from '@/constants/theme';
+import { colors, fonts, formField, spacing, typeScale, ui } from '@/constants/theme';
 import { api, getApiErrorMessage, screenLoadConfig } from '@/lib/api';
 import { haptic } from '@/lib/motion';
 import type { ExpenseCategory, ExpenseMode, InquirySource, InquiryStatus, MaterialUnit } from '@/types/business';
@@ -265,10 +265,11 @@ export function BizField({
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   prefix?: string;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.block}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputWrap, multiline && styles.inputWrapMulti]}>
+      <View style={[styles.inputWrap, multiline && styles.inputWrapMulti, focused && styles.inputWrapFocused]}>
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
           value={value}
@@ -281,6 +282,8 @@ export function BizField({
           maxLength={maxLength}
           autoCapitalize={autoCapitalize}
           accessibilityLabel={label}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
       </View>
       {hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -590,6 +593,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   inputWrapMulti: { alignItems: 'flex-start', paddingVertical: 10 },
+  inputWrapFocused: { borderColor: formField.borderFocus, backgroundColor: formField.bgFocus },
   prefix: { fontFamily: fonts.bodySemi, fontSize: 15, color: ui.textSecondary, marginRight: 6 },
   input: { flex: 1, fontFamily: fonts.body, fontSize: 15, color: ui.text, paddingVertical: 10 },
   inputMulti: { minHeight: 64, maxHeight: 140, paddingVertical: 0, textAlignVertical: 'top' },

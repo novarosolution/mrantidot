@@ -24,6 +24,7 @@ import type { TechnicianUser } from '@/types/adminManage';
 import { IS_WEB } from '@/lib/webAdmin';
 import { colors, fonts, spacing } from '@/constants/theme';
 import { confirmAsync } from '@/lib/confirm';
+import { isTenDigitMobile } from '@/lib/phone';
 
 const ROLES: { key: UserRole; label: string }[] = [
   { key: 'customer', label: 'Customer' },
@@ -82,7 +83,8 @@ export default function UserEditScreen() {
   const [displayRating, setDisplayRating] = useState('');
   const [realTechRating, setRealTechRating] = useState<number | null>(null);
   const [payMode, setPayMode] = useState<'percent' | 'flat'>('percent');
-  const [payPercent, setPayPercent] = useState('100');
+  // Blank for a new technician: the admin must enter their pay (no silent 100%).
+  const [payPercent, setPayPercent] = useState('');
   const [payFlat, setPayFlat] = useState('0');
   /** Skills, area, weekly days off and daily cap (technicians) — utils/technicianFit.ts on the server. */
   const [coverage, setCoverage] = useState<CoverageDraft>(EMPTY_COVERAGE);
@@ -141,6 +143,7 @@ export default function UserEditScreen() {
     if (!name.trim()) next.name = 'Required';
     if (!email.trim()) next.email = 'Required';
     if (!phone.trim()) next.phone = 'Required';
+    else if (!isTenDigitMobile(phone)) next.phone = 'Enter a valid 10-digit mobile number';
     if (!id && password.length < 8) next.password = 'At least 8 characters';
     if (role === 'technician' && displayRating.trim()) {
       const dr = parseFloat(displayRating);
@@ -237,7 +240,13 @@ export default function UserEditScreen() {
           createBody.payMode = payMode;
           if (payMode === 'percent') {
             const pct = parseFloat(payPercent);
-            createBody.payPercent = Number.isNaN(pct) ? 100 : Math.min(100, Math.max(0, pct));
+            if (!payPercent.trim() || Number.isNaN(pct) || pct < 0 || pct > 100) {
+              haptic('error');
+              Toast.show({ type: 'error', text1: 'Enter the technician’s pay % (0–100)' });
+              setSaving(false);
+              return;
+            }
+            createBody.payPercent = pct;
           } else {
             const flat = parseFloat(payFlat);
             createBody.payFlat = Number.isNaN(flat) ? 0 : Math.max(0, Math.round(flat));
@@ -466,7 +475,7 @@ export default function UserEditScreen() {
 
               <Text style={[styles.sectionTitle, styles.payTitle]}>Technician pay</Text>
               <Text style={styles.sectionHint}>
-                Take-home per completed job. Locked when the job is marked complete.
+                Take-home per completed job, worked out on the job value before GST. Locked when the job is marked complete.
               </Text>
               <Text style={styles.label}>Pay mode</Text>
               <AdminFilterChips
@@ -479,7 +488,7 @@ export default function UserEditScreen() {
               />
               {payMode === 'percent' ? (
                 <IconInput
-                  label="Percent of job value"
+                  label="Percent of job value (before GST)"
                   value={payPercent}
                   onChangeText={setPayPercent}
                   keyboardType="decimal-pad"
@@ -496,7 +505,9 @@ export default function UserEditScreen() {
               )}
               <Text style={styles.hint}>
                 {payMode === 'percent'
-                  ? `Tech earns ${payPercent || '0'}% of each completed job total`
+                  ? payPercent.trim()
+                    ? `Tech earns ${payPercent}% of each completed job’s value before GST`
+                    : 'Enter the % of each job’s value (before GST) the technician takes home'
                   : `Tech earns ₹${payFlat || '0'} per completed job`}
               </Text>
             </AdminFormCard>

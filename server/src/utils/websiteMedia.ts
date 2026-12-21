@@ -5,6 +5,7 @@ import multer from 'multer';
 import { put } from '@vercel/blob';
 import { env } from '../config/env';
 import { AppError } from './AppError';
+import { looksLikeImage } from './imageBytes';
 
 const TYPES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -30,6 +31,7 @@ export const websiteImageUpload = multer({
 export async function storeWebsiteImage(file: Express.Multer.File): Promise<{ url: string; pathname: string }> {
   const ext = TYPES[file.mimetype];
   if (!ext) throw new AppError(400, 'Unsupported image type');
+  if (!looksLikeImage(file.buffer)) throw new AppError(400, 'Use a JPG, PNG, WebP or AVIF photo (HEIC is not supported by browsers).');
   const month = new Date().toISOString().slice(0, 7);
   const name = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
   if (env.blobToken) {

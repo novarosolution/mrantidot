@@ -51,6 +51,7 @@ function icon(value: unknown, fallback: string): string {
 export function safeHref(value: unknown): string {
   const v = str(value, 500);
   if (!v) return '';
+  if (v.includes('\\') || /[\u0000-\u001f\u007f]/.test(v)) return '';
   if (v.startsWith('/') && !v.startsWith('//')) return v;
   if (/^https:\/\/[^\s]+$/i.test(v) || /^(tel|mailto):[^\s]+$/i.test(v)) return v;
   return '';
@@ -284,17 +285,17 @@ export function formatWebsite(doc: Awaited<ReturnType<typeof getOrCreateWebsite>
       clients: o.lists?.clients === undefined ? DEFAULT_CLIENTS : arr(o.lists.clients).map(client).filter((c) => c.logo),
     },
     social: {
-      facebook: o.social?.facebook ?? '',
-      instagram: o.social?.instagram ?? '',
-      youtube: o.social?.youtube ?? '',
-      linkedin: o.social?.linkedin ?? '',
-      x: o.social?.x ?? '',
+      facebook: safeHref(o.social?.facebook).startsWith('https://') ? safeHref(o.social?.facebook) : '',
+      instagram: safeHref(o.social?.instagram).startsWith('https://') ? safeHref(o.social?.instagram) : '',
+      youtube: safeHref(o.social?.youtube).startsWith('https://') ? safeHref(o.social?.youtube) : '',
+      linkedin: safeHref(o.social?.linkedin).startsWith('https://') ? safeHref(o.social?.linkedin) : '',
+      x: safeHref(o.social?.x).startsWith('https://') ? safeHref(o.social?.x) : '',
     },
     seo,
     announcement: {
       mode: o.announcement?.mode ?? 'offer',
       text: o.announcement?.text ?? '',
-      link: o.announcement?.link ?? '',
+      link: safeHref(o.announcement?.link),
     },
     updatedAt: (o.updatedAt ?? new Date()).toISOString(),
   };

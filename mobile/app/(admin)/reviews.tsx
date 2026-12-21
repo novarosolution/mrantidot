@@ -462,7 +462,11 @@ export default function AdminReviewsScreen() {
   return (
     <AdminListShell
       title="Reviews"
-      subtitle={summary ? `${formatIndianNumber(summary.count)} ratings · moderate feedback` : 'Moderate feedback'}
+      subtitle={
+        summary && summary.count > 0
+          ? `${formatIndianNumber(summary.count)} ratings · ${summary.average.toFixed(1)} average`
+          : 'No ratings yet'
+      }
       backFallback={adminRoutes.team}
     >
       <AdminPagedList

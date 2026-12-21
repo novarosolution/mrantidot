@@ -1,8 +1,10 @@
+import fs from 'fs/promises';
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth } from '../middleware/auth';
 import { uploadImages, filesToUrls } from '../middleware/upload';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../middleware/error';
+import { looksLikeImage } from '../utils/imageBytes';
 
 export const uploadRouter = Router();
 
@@ -54,6 +56,20 @@ uploadRouter.post(
     for (const file of uploaded) {
       if (!file.path || !file.filename) {
         throw new AppError(500, 'Upload storage failed. Try again.');
+      }
+    }
+    // Filename and MIME can be faked. Keep only files whose bytes are a real photo.
+    for (const file of uploaded) {
+      const head = Buffer.alloc(16);
+      const handle = await fs.open(file.path, 'r');
+      try {
+        await handle.read(head, 0, 16, 0);
+      } finally {
+        await handle.close();
+      }
+      if (!looksLikeImage(head)) {
+        await Promise.all(uploaded.map((item) => fs.unlink(item.path).catch(() => undefined)));
+        throw new AppError(400, 'Only image files are allowed (no documents, video, or other types)');
       }
     }
     res.json({ urls: filesToUrls(uploaded) });

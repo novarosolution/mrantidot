@@ -86,6 +86,22 @@ export function formatPercent(n: number): string {
 }
 
 /**
+ * GST charged within the state is two equal halves: CGST (central) + SGST (state) — 18% = 9% + 9%.
+ * Paise are kept so the halves add up to the GST exactly.
+ */
+export function gstSplit(gst: number, percent: number): { cgst: number; sgst: number; halfPercent: string } {
+  const cgst = Math.round((gst / 2) * 100) / 100;
+  const sgst = Math.round((gst - cgst) * 100) / 100;
+  return { cgst, sgst, halfPercent: formatPercent(percent / 2) };
+}
+
+/** ₹62.50 keeps its paise (half of an odd GST amount); whole amounts stay ₹63. */
+export function rupeeExact(n: number): string {
+  const v = Math.round(n * 100) / 100;
+  return `₹${v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+}
+
+/**
  * GST line label with the current rate: fills {percent} in an admin label, swaps the number in one like
  * "GST (18%)", or builds "GST (18%)". Pass `percent` for a booking charged at its own stored rate.
  */

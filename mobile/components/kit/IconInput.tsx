@@ -56,6 +56,7 @@ export const IconInput = forwardRef<
         {leftIcon ? <View style={[styles.iconTile, focused && styles.iconTileFocused]}>{leftIcon}</View> : null}
         <TextInput
           ref={ref}
+          accessibilityLabel={label}
           {...safeProps}
           {...textInputDefaults}
           style={[textInputStyles.flex, multiline && styles.multiline, inputStyle]}

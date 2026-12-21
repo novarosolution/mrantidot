@@ -7,9 +7,9 @@ export interface TokenPayload {
 }
 
 export function signToken(payload: TokenPayload): string {
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: '7d' });
+  return jwt.sign(payload, env.jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
 }
 
 export function verifyToken(token: string): TokenPayload {
-  return jwt.verify(token, env.jwtSecret) as TokenPayload;
+  return jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] }) as TokenPayload;
 }

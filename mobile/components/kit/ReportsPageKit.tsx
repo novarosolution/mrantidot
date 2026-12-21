@@ -226,7 +226,13 @@ export function ReportsTeamCard({
           ))}
         </>
       ) : (
-        <Text style={styles.teamOk}>All technicians above 80% attendance.</Text>
+        <Text style={styles.teamOk}>
+          {totalTechnicians === 0
+            ? 'No technicians yet.'
+            : averageRate === 0
+              ? 'No attendance marked in this period yet.'
+              : 'All technicians above 80% attendance.'}
+        </Text>
       )}
     </View>
   );

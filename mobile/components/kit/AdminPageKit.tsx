@@ -74,6 +74,7 @@ export function AdminFilterChips({
           <Pressable
             key={c.key}
             accessibilityRole="button"
+            accessibilityLabel={c.label}
             accessibilityState={{ selected: active, disabled: locked }}
             disabled={locked}
             onPress={() => {

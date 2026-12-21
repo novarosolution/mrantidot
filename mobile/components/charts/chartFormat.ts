@@ -37,6 +37,14 @@ export function formatINRCompact(n: number): string {
   return `${sign}₹${Math.round(v)}`;
 }
 
+/**
+ * Tiles and lists: the exact amount up to ₹99,999 (₹1,002, ₹45,800), compact above (₹1.2L, ₹3.4Cr),
+ * so a small business never sees ₹1,002 shown as "₹1k".
+ */
+export function formatINRShort(n: number): string {
+  return Math.abs(Number.isFinite(n) ? n : 0) < 1e5 ? formatINR(n) : formatINRCompact(n);
+}
+
 /** Counts on an axis: 0, 8, 1.2k. */
 export function formatCountCompact(n: number): string {
   const v = Math.abs(n);

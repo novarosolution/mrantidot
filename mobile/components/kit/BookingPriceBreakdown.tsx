@@ -3,7 +3,7 @@ import type { BookingAdjustment, BookingAmount } from '@/types/api';
 import { useBookingCopy } from '@/lib/schedule-copy';
 import { colors, fonts, premium, shadows, spacing, surfaces, ui } from '@/constants/theme';
 import { useBusinessSettings } from '@/lib/businessSettings';
-import { gstLabel } from '@/lib/settingsLabels';
+import { gstLabel, gstSplit, rupeeExact } from '@/lib/settingsLabels';
 
 /**
  * GST rate this booking was priced with (saved on the booking, else derived from its own amounts), so a
@@ -46,7 +46,9 @@ export function BookingPriceBreakdown({
   const copy = useBookingCopy();
   const settings = useBusinessSettings();
   // The admin's GST label with this booking's own rate ("GST (18%)" → "GST (12%)" when priced at 12%).
-  const gstText = gstLabel(copy.priceLabelGst, settings, bookingGstPercent(amount, settings.tax.gstPercent));
+  const gstPct = bookingGstPercent(amount, settings.tax.gstPercent);
+  const gstText = gstLabel(copy.priceLabelGst, settings, gstPct);
+  const split = gstSplit(amount.gst, gstPct);
   return (
     <View style={[styles.wrap, compact && styles.compact, compact && styles.embedded]}>
       <Text style={styles.heading}>{copy.priceBreakdownTitle}</Text>
@@ -72,7 +74,14 @@ export function BookingPriceBreakdown({
           valueStyle={line.amount < 0 ? styles.discount : undefined}
         />
       ))}
-      <Row label={gstText} value={rupee(amount.gst)} />
+      {gstPct > 0 ? (
+        <>
+          <Row label={`CGST (${split.halfPercent}%)`} value={rupeeExact(split.cgst)} />
+          <Row label={`SGST (${split.halfPercent}%)`} value={rupeeExact(split.sgst)} />
+        </>
+      ) : (
+        <Row label={gstText} value={rupee(amount.gst)} />
+      )}
       <View style={styles.divider} />
       <View style={styles.totalRow}>
         <Text style={styles.totalLabel}>{copy.priceLabelTotal}</Text>

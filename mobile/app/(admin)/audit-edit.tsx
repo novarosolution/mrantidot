@@ -29,6 +29,7 @@ import { pickImageFromCamera, pickImagesFromLibrary } from '@/lib/pickImages';
 import { adminRoutes, appReplace } from '@/lib/routes';
 import { uploadImage } from '@/lib/upload';
 import type { AuditActivity, AuditEntry, AuditReport, BusinessCard } from '@/types/office';
+import { BRAND_LOGO_DATA_URI } from '@/lib/brandLogo';
 
 const ACTIVITY: Record<AuditActivity, { label: string; tone: BadgeTone }> = {
   nil: { label: 'Nil', tone: 'success' },
@@ -125,8 +126,8 @@ function reportHtml(a: AuditReport, business: BusinessCard | null): string {
   const s = a.stats;
   return `
 <div class="head">
-  <div><h1>${e(business?.name ?? 'Mr Antidot')}</h1>
-    <div class="muted">${e(business?.legalName ?? business?.tagline ?? '')}</div>
+  <div><img class="logo" src="${BRAND_LOGO_DATA_URI}" alt="${e(business?.name ?? 'Mr Antidot')}">
+    ${business?.legalName ? `<div><b>${e(business.legalName)}</b></div>` : ''}
     ${business?.address ? `<div class="muted">${e(business.address)}</div>` : ''}
     <div class="muted">${[business?.phone, business?.email].filter(Boolean).map((x) => e(x)).join(' · ')}</div>
     ${business?.gstin ? `<div class="muted">GSTIN ${e(business.gstin)}</div>` : ''}
@@ -430,7 +431,7 @@ export default function AdminAuditEditScreen() {
             {form.entries.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyTitle}>No audit reports added yet</Text>
-                <Text style={styles.emptySub}>Click the button below to add your first entry — one for each area you checked.</Text>
+                <Text style={styles.emptySub}>Tap Add audit entry below — one for each area you checked.</Text>
               </View>
             ) : (
               form.entries.map((e, i) => (

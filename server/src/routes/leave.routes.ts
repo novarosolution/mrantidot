@@ -506,6 +506,17 @@ leaveRouter.post(
       status: 'leave',
       source: 'system',
     });
+    // Approving leave that covers today took them off duty; put them back on unless other leave covers today.
+    if (leave.from <= today && leave.to >= today) {
+      const stillOff = await LeaveRequest.exists({
+        _id: { $ne: leave._id },
+        technicianId: leave.technicianId,
+        status: 'approved',
+        from: { $lte: today },
+        to: { $gte: today },
+      });
+      if (!stillOff) await User.findByIdAndUpdate(leave.technicianId, { available: true });
+    }
 
     notifyQuietly(async () => {
       const msg = await leaveMessage('leave_cancelled', 'tech', leave, { note });

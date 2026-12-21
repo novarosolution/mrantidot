@@ -4,7 +4,7 @@ import { ChevronRight, Star } from 'lucide-react-native';
 import { HorizontalBars } from '@/components/charts/HorizontalBars';
 import { RevenueAreaChart } from '@/components/charts/RevenueAreaChart';
 import { StatusDonut } from '@/components/charts/StatusDonut';
-import { STATUS_CHART_COLORS, formatINR, formatINRCompact, formatIndianNumber, percentOf } from '@/components/charts/chartFormat';
+import { STATUS_CHART_COLORS, formatINR, formatINRShort as formatINRCompact, formatIndianNumber, percentOf } from '@/components/charts/chartFormat';
 import { initials } from '@/components/kit/format';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { colors, fonts, premium, spacing, ui } from '@/constants/theme';
@@ -78,7 +78,7 @@ export function RevenueCard({ stats, onOpen }: { stats: DashboardStats; onOpen?:
           <Text style={styles.revenueValue} numberOfLines={1}>
             {formatINR(revenue.total)}
           </Text>
-          <Text style={styles.revenueSub}>incl. GST · {formatIndianNumber(revenue.jobs)} jobs</Text>
+          <Text style={styles.revenueSub}>incl. GST · {formatIndianNumber(revenue.jobs)} {revenue.jobs === 1 ? 'job' : 'jobs'}</Text>
         </View>
         <View style={styles.splitCol}>
           <Text style={styles.splitLine}>
@@ -201,7 +201,7 @@ export function LeaderboardCard({
             onPress={onTechPress ? () => onTechPress(t.id) : undefined}
             style={({ pressed }) => [styles.leaderRow, i === rows.length - 1 && styles.leaderLast, pressed && styles.pressed]}
             accessibilityRole={onTechPress ? 'button' : 'text'}
-            accessibilityLabel={`${i + 1}. ${t.name}: ${t.jobs} jobs, ${formatINR(t.revenue)}, rating ${t.rating || 'none'}`}
+            accessibilityLabel={`${i + 1}. ${t.name}: ${t.jobs} ${t.jobs === 1 ? 'job' : 'jobs'}, ${formatINR(t.revenue)}, rating ${t.rating || 'none'}`}
           >
             <Text style={[styles.rank, i === 0 && styles.rankFirst]}>{i + 1}</Text>
             <View style={styles.avatar}>
@@ -220,7 +220,7 @@ export function LeaderboardCard({
               </View>
             </View>
             <View style={styles.leaderNums}>
-              <Text style={styles.leaderJobs}>{t.jobs} jobs</Text>
+              <Text style={styles.leaderJobs}>{t.jobs} {t.jobs === 1 ? 'job' : 'jobs'}</Text>
               <Text style={styles.leaderRevenue}>{formatINRCompact(t.revenue)}</Text>
             </View>
           </Pressable>

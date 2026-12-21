@@ -9,7 +9,7 @@ import { Review, adminReviewReply } from '../models/Review';
 import { formatReview } from '../utils/format';
 import { AppError } from '../utils/AppError';
 import { getAdminConfig } from '../utils/adminUser';
-import { normalizePhone } from '../utils/phone';
+import { isTenDigitMobile, normalizePhone } from '../utils/phone';
 import { formatAttendance } from '../models/TechnicianAttendance';
 import { upsertAttendance } from '../utils/attendance';
 import {
@@ -118,9 +118,13 @@ adminRouter.post(
   '/users',
   body('role').isIn(['technician', 'customer', 'admin']),
   body('name').trim().notEmpty(),
-  body('phone').trim().notEmpty(),
+  body('phone')
+    .trim()
+    .notEmpty()
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   body('email').isEmail().normalizeEmail(),
-  body('password').isLength({ min: 8 }),
+  body('password').isLength({ min: 8, max: 72 }),
   body('city').optional().trim(),
   body('payMode').optional().isIn(['percent', 'flat']),
   body('payPercent').optional().isFloat({ min: 0, max: 100 }),
@@ -177,7 +181,12 @@ adminRouter.patch(
   '/users/:id',
   param('id').isMongoId(),
   body('name').optional().trim().notEmpty(),
-  body('phone').optional().trim().notEmpty(),
+  body('phone')
+    .optional()
+    .trim()
+    .notEmpty()
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   body('email').optional().isEmail().normalizeEmail(),
   body('city').optional().trim(),
   body('role').optional().isIn(['customer', 'technician', 'admin']),
@@ -278,7 +287,7 @@ adminRouter.patch(
 adminRouter.patch(
   '/users/:id/password',
   param('id').isMongoId(),
-  body('password').isLength({ min: 8 }),
+  body('password').isLength({ min: 8, max: 72 }),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const user = await User.findById(req.params.id);
@@ -462,6 +471,8 @@ adminRouter.post(
   body('expiresAt').optional({ nullable: true }),
   body('maxUses').optional({ nullable: true }).isInt({ min: 1 }),
   body('minOrderAmount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('firstBookingOnly').optional().isBoolean(),
+  body('oncePerCustomer').optional().isBoolean(),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const code = String(req.body.code).toUpperCase().trim();
@@ -475,6 +486,8 @@ adminRouter.post(
       expiresAt: req.body.expiresAt ? new Date(req.body.expiresAt) : undefined,
       maxUses: req.body.maxUses ?? undefined,
       minOrderAmount: req.body.minOrderAmount ?? undefined,
+      firstBookingOnly: req.body.firstBookingOnly === true,
+      oncePerCustomer: req.body.oncePerCustomer === true,
     });
     res.locals.activity = { summary: `Created offer ${offer.code}`, targetId: String(offer._id), targetLabel: offer.code };
     revalidateWebsite(['offers']);
@@ -493,9 +506,13 @@ adminRouter.patch(
   body('expiresAt').optional({ nullable: true }),
   body('maxUses').optional({ nullable: true }).isInt({ min: 1 }),
   body('minOrderAmount').optional({ nullable: true }).isFloat({ min: 0 }),
+  body('firstBookingOnly').optional().isBoolean(),
+  body('oncePerCustomer').optional().isBoolean(),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const update: Record<string, unknown> = {};
+    if (typeof req.body.firstBookingOnly === 'boolean') update.firstBookingOnly = req.body.firstBookingOnly;
+    if (typeof req.body.oncePerCustomer === 'boolean') update.oncePerCustomer = req.body.oncePerCustomer;
     if (typeof req.body.code === 'string') update.code = req.body.code.toUpperCase().trim();
     if (typeof req.body.discount === 'number') update.discount = req.body.discount;
     if (typeof req.body.description === 'string') update.description = req.body.description.trim();

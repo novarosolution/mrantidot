@@ -76,7 +76,7 @@ function whoFor(r: Reminder): string | undefined {
 
 export default function AdminRemindersScreen() {
   const today = istTodayKey();
-  // "Today" tab: what to do now (overdue + today + coming up). "Date range" tab: reminders due on chosen days.
+  // "To do" tab: overdue, today and upcoming. "Date range" tab: reminders due on the chosen days.
   const [view, setView] = useState<'today' | 'range'>('today');
   const [rangeValue, setRangeValue] = useState<DateRangeValue>({ preset: '7d' });
   const range = view === 'range' ? resolveDateRange(rangeValue) : null;
@@ -239,7 +239,7 @@ export default function AdminRemindersScreen() {
     <View style={styles.header}>
       <SegmentedTabs
         tabs={[
-          { key: 'today', label: 'Today' },
+          { key: 'today', label: 'To do' },
           { key: 'range', label: 'Date range' },
         ]}
         selected={view}

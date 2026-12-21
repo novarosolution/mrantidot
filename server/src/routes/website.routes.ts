@@ -18,6 +18,7 @@ import {
 import { Review, publicReviewReply } from '../models/Review';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
+import { isTenDigitMobile } from '../utils/phone';
 import { notifyAdmins } from '../utils/notifications';
 import { rateLimitKey } from '../utils/rateLimitKey';
 import { revalidateWebsite } from '../utils/websiteRevalidate';
@@ -216,7 +217,8 @@ websiteRouter.post(
     const message = str(req.body?.message, 2000);
     const service = str(req.body?.service, 120);
     if (!name) throw new AppError(400, 'Please enter your name');
-    if (!EMAIL_RE.test(email) && phone.replace(/\D/g, '').length < 10) throw new AppError(400, 'Please enter a valid email or phone number');
+    if (phone && !isTenDigitMobile(phone)) throw new AppError(400, 'Please enter a valid 10-digit phone number');
+    if (!email && !phone) throw new AppError(400, 'Please enter a valid email or phone number');
     if (email && !EMAIL_RE.test(email)) throw new AppError(400, 'Please enter a valid email address');
     if (message.length < 10) throw new AppError(400, 'Please write a little more about what you need');
     const msg = await ContactMessage.create({ name, email, phone, service, message });

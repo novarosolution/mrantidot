@@ -40,14 +40,15 @@ export const TaxInvoiceSection = memo(function TaxInvoiceSection({
         max={40}
         decimals
         unit="%"
-        hint="Charged on the price after any coupon. New bookings use the new rate; past invoices keep theirs."
+        hint="Charged on the price after any coupon, and shown on bills as CGST + SGST (half each: 18% = 9% + 9%). New bookings use the new rate; past invoices keep theirs."
         presets={[0, 5, 12, 18, 28]}
         formatPreset={(n) => `${n}%`}
       />
       <View style={styles.sample} accessibilityLabel="Sample bill">
         <Receipt size={16} color={ui.brand} strokeWidth={2.2} />
         <Text style={styles.sampleText}>
-          Subtotal {formatRupeeFull(1000)} · GST {formatPercent(pct)}% {formatRupeeFull(gst)} ·{' '}
+          Subtotal {formatRupeeFull(1000)} · CGST {formatPercent(pct / 2)}% {formatRupeeFull(gst / 2)} + SGST {formatPercent(pct / 2)}%{' '}
+          {formatRupeeFull(gst / 2)} ·{' '}
           <Text style={styles.sampleTotal}>Total {formatRupeeFull(1000 + gst)}</Text>
         </Text>
       </View>

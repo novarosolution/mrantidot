@@ -40,6 +40,7 @@ export const Input = forwardRef<TextInput, InputProps>(function Input(
       >
         <TextInput
           ref={ref}
+          accessibilityLabel={label}
           {...props}
           {...textInputDefaults}
           style={[textInputStyles.padded, multiline && styles.multiline, style]}

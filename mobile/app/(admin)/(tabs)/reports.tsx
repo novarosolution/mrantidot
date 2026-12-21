@@ -19,7 +19,7 @@ import {
   resolveDateRange,
   type DateRangeValue,
 } from '@/components/admin/DateRangePicker';
-import { formatINR, formatINRCompact, formatIndianNumber, formatPctDelta, pctChangeOf } from '@/components/charts/chartFormat';
+import { formatINR, formatINRShort as formatINRCompact, formatIndianNumber, formatPctDelta, pctChangeOf } from '@/components/charts/chartFormat';
 import { AnalyticsStatGrid } from '@/components/kit/AnalyticsStatGrid';
 import { AdminScreenHeader } from '@/components/kit/AdminScreenHeader';
 import { AdminTabScreen } from '@/components/kit/AdminScreenKit';

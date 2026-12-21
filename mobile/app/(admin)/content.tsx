@@ -1067,15 +1067,20 @@ function ServiceChips({
       <Pressable style={[styles.chip, !selectedId && styles.chipOn]} onPress={() => onSelect(undefined)}>
         <Text style={[styles.chipText, !selectedId && styles.chipTextOn]}>None</Text>
       </Pressable>
-      {services.map((s) => (
-        <Pressable
-          key={s.id}
-          style={[styles.chip, selectedId === s.id && styles.chipOn]}
-          onPress={() => onSelect(s.id)}
-        >
-          <Text style={[styles.chipText, selectedId === s.id && styles.chipTextOn]}>{s.name}</Text>
-        </Pressable>
-      ))}
+      {/* Switched-off services are not offered (customers can't open them); one already picked still shows, marked off. */}
+      {services
+        .filter((s) => s.active !== false || s.id === selectedId)
+        .map((s) => (
+          <Pressable
+            key={s.id}
+            style={[styles.chip, selectedId === s.id && styles.chipOn]}
+            onPress={() => onSelect(s.id)}
+          >
+            <Text style={[styles.chipText, selectedId === s.id && styles.chipTextOn]}>
+              {s.active === false ? `${s.name} (off)` : s.name}
+            </Text>
+          </Pressable>
+        ))}
     </ScrollView>
   );
 }

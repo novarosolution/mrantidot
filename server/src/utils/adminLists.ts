@@ -3,6 +3,7 @@ import { Booking, type IBooking } from '../models/Booking';
 import { LeaveRequest } from '../models/LeaveRequest';
 import { Offer } from '../models/Offer';
 import { Review, adminReviewReply } from '../models/Review';
+import { SavedAddress } from '../models/SavedAddress';
 import { Service } from '../models/Service';
 import { formatAttendance } from '../models/TechnicianAttendance';
 import { User, adminUserJson, sanitizeUser, type IUser, type VipOverride } from '../models/User';
@@ -40,7 +41,7 @@ import { formatBooking, formatReview } from './format';
 import { buildJobVisitsForBookings, computeJobVisitAnalytics } from './jobVisit';
 import { normalizePhone } from './phone';
 import { buildAttendanceTrend, buildJobsTrend, TECH_PIPELINE_STATUSES } from './technicianAnalytics';
-import { formatPaySummary, payConfigFromUser, resolveTechEarning, type TechPayConfig } from './techPay';
+import { formatPaySummary, payBase, payConfigFromUser, resolveTechEarning, type TechPayConfig } from './techPay';
 import { offerStatsFor } from './offerStats';
 import { technicianCoverageFilter } from './technicianFit';
 
@@ -266,7 +267,8 @@ function earningExpression(pay: TechPayConfig): unknown {
           $round: [
             {
               $multiply: [
-                { $max: [0, { $ifNull: ['$amount.total', 0] }] },
+                // Value before GST (utils/techPay.ts payBase).
+                { $max: [0, { $subtract: [{ $ifNull: ['$amount.total', 0] }, { $ifNull: ['$amount.gst', 0] }] }] },
                 Math.min(100, Math.max(0, Number(pay.payPercent ?? 100))) / 100,
               ],
             },
@@ -478,7 +480,7 @@ export async function listCustomers(query: Query) {
   const settings = await getBusinessSettings();
   const vipRule = settings.customers;
 
-  const [customers, statsRows] = await Promise.all([
+  const [customers, statsRows, addressRows] = await Promise.all([
     User.find({ role: 'customer' }).lean<Record<string, unknown>[]>(),
     Booking.aggregate<{
       _id: Types.ObjectId;
@@ -501,8 +503,17 @@ export async function listCustomers(query: Query) {
         },
       },
     ]),
+    SavedAddress.find({})
+      .select('customerId line1 city pincode isDefault')
+      .lean<{ customerId: Types.ObjectId; line1?: string; city?: string; pincode?: string; isDefault?: boolean }[]>(),
   ]);
   const stats = new Map(statsRows.map((r) => [String(r._id), r]));
+  // One address per customer for the list: their default saved place, else the first one.
+  const addressOf = new Map<string, string>();
+  for (const a of [...addressRows].sort((x, y) => Number(Boolean(y.isDefault)) - Number(Boolean(x.isDefault)))) {
+    const key = String(a.customerId);
+    if (!addressOf.has(key)) addressOf.set(key, [a.line1, a.city, a.pincode].filter(Boolean).join(', '));
+  }
   const weekAgo = Date.now() - 7 * 86_400_000;
   const rx = searchRegex(query.q);
   const digits = phoneDigits(query.q);
@@ -531,7 +542,8 @@ export async function listCustomers(query: Query) {
     const tag = customerTag(bookingCount, completedCount, totalSpend, vipRule, override);
     const created = c.createdAt instanceof Date ? c.createdAt.getTime() : 0;
     const tags = Array.isArray(c.tags) ? (c.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [];
-    const text = [c.name, c.email, c.city, ...tags].filter((x): x is string => typeof x === 'string');
+    const address = addressOf.get(String(c._id));
+    const text = [c.name, c.email, c.city, address, ...tags].filter((x): x is string => typeof x === 'string');
     const matches =
       (!rx ||
         text.some((t) => rx.test(t)) ||
@@ -546,6 +558,7 @@ export async function listCustomers(query: Query) {
         totalSpend,
         openValue: s?.openValue ?? 0,
         lastBookingAt: s?.lastBookingAt,
+        address,
         statusTag: tag,
         tags,
         vipOverride: override,
@@ -847,7 +860,8 @@ export async function payroll(query: Query) {
     let jobValue = 0;
     const breakdown = jobs.map((b) => {
       const earning = resolveTechEarning(b, pay);
-      const total = b.amount?.total ?? 0;
+      // Job value as pay is worked out on: before GST.
+      const total = payBase(b.amount);
       earnings += earning;
       jobValue += total;
       const service = b.serviceId as unknown as { name?: string } | null;
@@ -855,7 +869,7 @@ export async function payroll(query: Query) {
       const id = String(b._id);
       return {
         bookingId: id,
-        ref: `#MA-${id.slice(-5).toUpperCase()}`,
+        ref: `#${id.slice(-6).toUpperCase()}`,
         date: b.schedule?.date ?? '',
         slot: b.schedule?.slot ?? '',
         serviceName: service?.name ?? 'Service',

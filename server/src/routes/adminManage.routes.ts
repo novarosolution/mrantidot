@@ -533,6 +533,8 @@ adminManageRouter.post(
       ...(keepExpiry ? { expiresAt: source.expiresAt } : {}),
       ...(source.maxUses != null ? { maxUses: source.maxUses } : {}),
       ...(source.minOrderAmount != null ? { minOrderAmount: source.minOrderAmount } : {}),
+      firstBookingOnly: source.firstBookingOnly === true,
+      oncePerCustomer: source.oncePerCustomer === true,
       useCount: 0,
     });
     res.locals.activity = {

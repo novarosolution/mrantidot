@@ -46,6 +46,11 @@ import { localDateKey } from '../utils/dateKey';
  *   GET    /staff/:id/attendance?month=YYYY-MM
  *   GET    /technicians/:id/tracking               today's visits + last photo locations
  */
+/** Office staff ID shown in the directory: S-001, S-002… (technicians are T-xxxx). */
+export function staffCode(empNo: number): string {
+  return `S-${String(empNo).padStart(3, '0')}`;
+}
+
 export const officeRouter = Router();
 
 const adminOnly = [requireAuth, requireRole('admin')];
@@ -568,7 +573,8 @@ officeRouter.get(
     const { start, end } = businessDayRange(today, today);
     const [open, unassigned, todayVisits, closed, closedToday, auditRows, dueRows] = await Promise.all([
       Booking.countDocuments({ status: { $in: OPEN_STATUSES } }),
-      Booking.countDocuments({ status: 'pending', technicianId: { $exists: false } }),
+      // Waiting for a technician: not started and nobody assigned (pending or confirmed).
+      Booking.countDocuments({ status: { $in: ['pending', 'confirmed'] }, technicianId: null }),
       Booking.countDocuments({ status: { $in: OPEN_STATUSES }, 'schedule.date': today }),
       Booking.countDocuments({ status: 'completed' }),
       Booking.countDocuments({ status: 'completed', workCompletedAt: { $gte: start, $lt: end } }),
@@ -883,7 +889,7 @@ function staffJson(s: IStaff, att: AttendanceView) {
   return {
     kind: 'staff' as const,
     id: String(s._id),
-    code: String(s.empNo),
+    code: staffCode(s.empNo),
     name: s.name,
     phone: s.phone,
     email: s.email,

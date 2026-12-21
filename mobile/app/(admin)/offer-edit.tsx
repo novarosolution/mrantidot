@@ -12,6 +12,7 @@ import { AdminCollapsibleCard, AdminFilterChips, AdminFormCard } from '@/compone
 import { AdminListShell, adminListShellStyles } from '@/components/kit/AdminListShell';
 import { AdminFormSkeleton } from '@/components/kit/AdminSkeletons';
 import { IconInput } from '@/components/kit/IconInput';
+import { ToggleSwitch } from '@/components/kit/ToggleSwitch';
 import { Button } from '@/components/ui/Button';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
 import { ListEmptyRetry } from '@/components/ui/ListEmptyRetry';
@@ -43,6 +44,8 @@ export default function OfferEditScreen() {
   const [expiresAt, setExpiresAt] = useState('');
   const [maxUses, setMaxUses] = useState('');
   const [minOrderAmount, setMinOrderAmount] = useState('');
+  const [firstBookingOnly, setFirstBookingOnly] = useState(false);
+  const [oncePerCustomer, setOncePerCustomer] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<null | 'toggle' | 'delete' | 'copy'>(null);
   const [errors, setErrors] = useState<Partial<Record<'code' | 'description' | 'discount', string>>>({});
@@ -70,6 +73,8 @@ export default function OfferEditScreen() {
     setExpiresAt(o.expiresAt ? o.expiresAt.slice(0, 10) : '');
     setMaxUses(o.maxUses != null ? String(o.maxUses) : '');
     setMinOrderAmount(o.minOrderAmount != null ? String(o.minOrderAmount) : '');
+    setFirstBookingOnly(o.firstBookingOnly === true);
+    setOncePerCustomer(o.oncePerCustomer === true);
   }, [id]);
 
   useEffect(() => {
@@ -100,6 +105,8 @@ export default function OfferEditScreen() {
     else if (id) body.maxUses = null;
     if (minOrderAmount.trim()) body.minOrderAmount = parseFloat(minOrderAmount);
     else if (id) body.minOrderAmount = null;
+    body.firstBookingOnly = firstBookingOnly;
+    body.oncePerCustomer = oncePerCustomer;
     return body;
   }
 
@@ -373,7 +380,7 @@ export default function OfferEditScreen() {
           <AdminCollapsibleCard
             title="Limits & expiry"
             subtitle="Optional rules for usage and validity"
-            defaultOpen={Boolean(expiresAt || maxUses || minOrderAmount)}
+            defaultOpen={Boolean(expiresAt || maxUses || minOrderAmount || firstBookingOnly || oncePerCustomer)}
           >
             <Text style={styles.label}>Quick expiry</Text>
             <AdminFilterChips
@@ -416,6 +423,20 @@ export default function OfferEditScreen() {
               placeholder="No minimum if empty"
               {...submitOnEnter}
             />
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleText}>
+                <Text style={styles.toggleLabel}>First booking only</Text>
+                <Text style={styles.toggleHint}>Only a customer with no other booking can use it (cancelled ones don’t count).</Text>
+              </View>
+              <ToggleSwitch value={firstBookingOnly} onToggle={() => setFirstBookingOnly((v) => !v)} accessibilityLabel="First booking only" />
+            </View>
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleText}>
+                <Text style={styles.toggleLabel}>Once per customer</Text>
+                <Text style={styles.toggleHint}>Each customer can use the code on one booking.</Text>
+              </View>
+              <ToggleSwitch value={oncePerCustomer} onToggle={() => setOncePerCustomer((v) => !v)} accessibilityLabel="Once per customer" />
+            </View>
           </AdminCollapsibleCard>
         </FadeSlideIn>
       </ScrollView>
@@ -424,6 +445,10 @@ export default function OfferEditScreen() {
 }
 
 const styles = StyleSheet.create({
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: spacing.sm },
+  toggleText: { flex: 1, minWidth: 0 },
+  toggleLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
+  toggleHint: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, color: colors.muted, marginTop: 2 },
   footerSecondary: { flex: 1 },
   footerPrimary: { flex: 1.6 },
   statsNote: {

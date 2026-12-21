@@ -127,8 +127,8 @@ const styles = StyleSheet.create({
   card: { marginBottom: spacing.sm, padding: spacing.md },
   title: { fontFamily: fonts.displayExtra, fontSize: 15, color: colors.ink },
   hint: { fontFamily: fonts.body, fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'flex-start' },
-  stepCol: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', width: '100%' },
+  stepCol: { width: '16.666%', minWidth: 0, paddingRight: 4 },
   rail: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   dot: {
     width: 18,
@@ -154,9 +154,10 @@ const styles = StyleSheet.create({
   lineOn: { backgroundColor: colors.limeBright },
   label: {
     fontFamily: fonts.body,
-    fontSize: 9,
+    fontSize: 11,
     color: colors.muted,
     textAlign: 'left',
+    width: '100%',
   },
   labelCurrent: { fontFamily: fonts.bodySemi, color: colors.forest },
   labelDone: { color: colors.ink },

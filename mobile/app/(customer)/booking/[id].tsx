@@ -500,7 +500,8 @@ export default function CustomerBookingDetailScreen() {
           <FadeSlideIn delay={stagger(6)}>
             <PremiumSectionHeader title={labels.bookingDetailInvoiceTitle} compact />
             <BookingInvoiceCard bookingId={booking.id}
-            refreshKey={`${booking.status}|${booking.schedule.date}|${booking.schedule.slot}|${booking.schedule.time ?? ''}|${booking.amount?.total ?? ''}`} summaryOnly />
+            paid={booking.paymentStatus === 'paid'}
+            refreshKey={`${booking.status}|${booking.paymentStatus ?? ''}|${booking.schedule.date}|${booking.schedule.slot}|${booking.schedule.time ?? ''}|${booking.amount?.total ?? ''}`} summaryOnly />
           </FadeSlideIn>
         ) : null}
       </ScrollView>

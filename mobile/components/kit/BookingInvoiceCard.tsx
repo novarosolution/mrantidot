@@ -6,7 +6,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { fillCopy } from '@/constants/customerUiCopy';
 import { useCustomerUiCopy } from '@/lib/customer-ui-copy';
 import { useBusinessSettings } from '@/lib/businessSettings';
-import { gstLabel } from '@/lib/settingsLabels';
+import { gstLabel, gstSplit, rupeeExact } from '@/lib/settingsLabels';
 import { haptic } from '@/lib/motion';
 import Toast from 'react-native-toast-message';
 import { PremiumIcon } from '@/components/kit/PremiumIcon';
@@ -17,6 +17,8 @@ import { colors, fonts, premium, radii, shadows, spacing, surfaces, typeScale, u
 import { formatScheduleLabel } from '@/lib/dates';
 import { getReducedMotion, useAmbientLoop } from '@/lib/a11yPrefs';
 import { motion } from '@/lib/motion';
+import { canPrintInvoices, printInvoice, shareInvoiceOnWeb } from '@/lib/invoicePrint';
+import { Printer } from 'lucide-react-native';
 import type { BookingInvoice } from '@/types/api';
 
 function rupee(n: number): string {
@@ -29,6 +31,7 @@ export function BookingInvoiceCard({
   compact,
   autoLoad = true,
   summaryOnly,
+  paid = false,
 }: {
   bookingId: string;
   /** Change it (e.g. status + schedule) to drop the cached invoice and fetch a fresh one. */
@@ -36,6 +39,11 @@ export function BookingInvoiceCard({
   compact?: boolean;
   /** Prefetch invoice preview on mount. */
   autoLoad?: boolean;
+  /**
+   * The bill is fully paid. A finished job can still be unpaid (pay after service),
+   * so this must follow payment status, not "completed".
+   */
+  paid?: boolean;
   /**
    * Compact receipt row (number, amount, download / copy / share) — for screens that already
    * show the service, visit and charges, so the invoice doesn't repeat them.
@@ -48,7 +56,7 @@ export function BookingInvoiceCard({
   const legal = settings.invoice;
   const [invoice, setInvoice] = useState<BookingInvoice | null>(null);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState<'share' | 'copy' | null>(null);
+  const [busy, setBusy] = useState<'share' | 'copy' | 'print' | null>(null);
   const enter = useRef(new Animated.Value(0)).current;
   const sheen = useRef(new Animated.Value(0)).current;
 
@@ -108,7 +116,43 @@ export function BookingInvoiceCard({
     });
   }, [autoLoad, ensureInvoice]);
 
+  /** Web: opens the print window — print it, or pick "Save as PDF" to download. */
+  async function printOrSave() {
+    setBusy('print');
+    try {
+      const inv = await ensureInvoice();
+      Toast.show({ type: 'info', text1: 'Print window opened', text2: 'Pick “Save as PDF” to download, or a printer to print' });
+      printInvoice(inv);
+    } catch (err) {
+      Toast.show({ type: 'error', text1: getApiErrorMessage(err, copy.invoiceDownloadFailed) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Share sheet on phones; in a browser the share sheet if there is one, else WhatsApp. */
+  async function shareInvoice() {
+    if (!canPrintInvoices) {
+      await downloadInvoice();
+      return;
+    }
+    setBusy('share');
+    try {
+      const inv = await ensureInvoice();
+      await shareInvoiceOnWeb(inv);
+    } catch (err) {
+      Toast.show({ type: 'error', text1: getApiErrorMessage(err, copy.invoiceDownloadFailed) });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function downloadInvoice() {
+    // A browser can't "share" a file the way a phone can: download = print window with Save as PDF.
+    if (canPrintInvoices) {
+      await printOrSave();
+      return;
+    }
     setBusy('share');
     try {
       const inv = await ensureInvoice();
@@ -138,7 +182,7 @@ export function BookingInvoiceCard({
     }
   }
 
-  const isPaid = invoice?.booking.status === 'completed';
+  const isPaid = paid;
   const totalLabel = isPaid ? copy.invoiceTotalPaid : copy.invoiceAmountDue;
   // Seller details: the invoice's own copy (frozen when it was issued) wins over today's settings.
   const seller = {
@@ -151,6 +195,13 @@ export function BookingInvoiceCard({
   );
   const footerLine = invoice?.footer?.trim() || legal.footer?.trim() || '';
   const taxLabel = invoice?.tax?.label?.trim() || gstLabel(copy.billGst, settings, invoice?.tax?.gstPercent);
+  // A bill without GST is not a tax invoice: "TAX INVOICE" → "INVOICE", and no GST line.
+  const noGst = Boolean(invoice) && (invoice?.amount.gst ?? 0) === 0 && (invoice?.tax?.gstPercent ?? 0) === 0;
+  const withoutTax = (s: string) => s.replace(/^\s*tax\s+/i, '').replace(/^\w/, (ch) => ch.toUpperCase());
+  // Before the job is finished the bill is only an estimate (same as the printed page).
+  const estimate = Boolean(invoice) && invoice?.booking.status !== 'completed';
+  const invoiceBadge = estimate ? 'ESTIMATE' : noGst ? withoutTax(copy.invoiceBadge) : copy.invoiceBadge;
+  const invoiceTitle = estimate ? 'Estimate' : noGst ? withoutTax(copy.invoiceTaxTitle) : copy.invoiceTaxTitle;
   const scheduleLabel = invoice
     ? formatScheduleLabel(
         {
@@ -182,7 +233,7 @@ export function BookingInvoiceCard({
             <PremiumIcon icon={AppIcons.ui.terms} variant="plain" size={20} color={colors.forest} strokeWidth={2} fill="none" />
           </View>
           <View style={styles.summaryText}>
-            <Text style={styles.summaryTitle}>{copy.invoiceTaxTitle}</Text>
+            <Text style={styles.summaryTitle}>{invoiceTitle}</Text>
             {/* The amount is shown once, in the charges above — the receipt row only names the invoice. */}
             <Text style={styles.summaryMeta} numberOfLines={1}>
               {invoice ? invoice.invoiceNumber : loading ? copy.invoicePreparing : copy.invoiceItemised}
@@ -204,16 +255,27 @@ export function BookingInvoiceCard({
             containerStyle={styles.summaryPrimaryWrap}
             style={styles.summaryPrimary}
             onPress={() => void downloadInvoice()}
-            disabled={busy === 'share' || loading}
+            disabled={busy === 'share' || busy === 'print' || loading}
             haptic="tap"
             accessibilityRole="button"
             accessibilityLabel={invoice ? copy.invoiceDownloadA11y : copy.invoiceGenerateA11y}
           >
             <PremiumIcon icon={AppIcons.ui.download} variant="plain" size={15} color={colors.forest} strokeWidth={2.3} fill="none" />
             <Text style={styles.summaryPrimaryText}>
-              {busy === 'share' ? copy.invoiceOpening : invoice ? copy.invoiceDownload : copy.invoiceGenerate}
+              {busy === 'share' || busy === 'print' ? copy.invoiceOpening : invoice ? copy.invoiceDownload : copy.invoiceGenerate}
             </Text>
           </PressableScale>
+          {invoice && canPrintInvoices ? (
+            <PressableScale
+              style={styles.summaryIconBtn}
+              onPress={() => void printOrSave()}
+              disabled={busy === 'print'}
+              accessibilityRole="button"
+              accessibilityLabel="Print invoice"
+            >
+              <PremiumIcon icon={Printer} variant="plain" size={16} color={colors.ink} strokeWidth={2.1} fill="none" />
+            </PressableScale>
+          ) : null}
           {invoice ? (
             <PressableScale
               style={styles.summaryIconBtn}
@@ -251,7 +313,7 @@ export function BookingInvoiceCard({
               color={colors.lime}
               strokeWidth={2.4}
             />
-            <Text style={styles.badgeText}>{copy.invoiceBadge}</Text>
+            <Text style={styles.badgeText}>{invoiceBadge}</Text>
           </View>
           <Text style={styles.invNo}>{invoice?.invoiceNumber ?? '••••••••'}</Text>
         </View>
@@ -328,7 +390,21 @@ export function BookingInvoiceCard({
                   accent={line.amount < 0}
                 />
               ))}
-              <ChargeRow label={taxLabel} value={rupee(invoice.amount.gst)} />
+              {noGst ? null : (invoice.tax?.gstPercent ?? settings.tax.gstPercent) > 0 ? (
+                (() => {
+                  // GST within the state = CGST + SGST, half each. A ₹0 bill still shows the split.
+                  const pct = invoice.tax?.gstPercent ?? settings.tax.gstPercent;
+                  const split = gstSplit(invoice.amount.gst, pct);
+                  return (
+                    <>
+                      <ChargeRow label={`CGST (${split.halfPercent}%)`} value={rupeeExact(split.cgst)} />
+                      <ChargeRow label={`SGST (${split.halfPercent}%)`} value={rupeeExact(split.sgst)} />
+                    </>
+                  );
+                })()
+              ) : (
+                <ChargeRow label={taxLabel} value={rupee(invoice.amount.gst)} />
+              )}
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>{totalLabel}</Text>
                 <Text style={styles.totalValue}>{rupee(invoice.amount.total)}</Text>
@@ -379,7 +455,7 @@ export function BookingInvoiceCard({
         <Button
           title={invoice ? copy.invoiceDownloadA11y : copy.invoiceGenerateA11y}
           variant="premium"
-          loading={loading || busy === 'share'}
+          loading={loading || busy === 'share' || busy === 'print'}
           onPress={() => void downloadInvoice()}
         />
 
@@ -402,10 +478,23 @@ export function BookingInvoiceCard({
               />
               <Text style={styles.secondaryText}>{busy === 'copy' ? copy.invoiceCopying : copy.invoiceCopy}</Text>
             </PressableScale>
+            {canPrintInvoices ? (
+              <PressableScale
+                containerStyle={styles.secondaryWrap}
+                style={styles.secondaryBtn}
+                onPress={() => void printOrSave()}
+                disabled={busy === 'print'}
+                accessibilityRole="button"
+                accessibilityLabel="Print invoice"
+              >
+                <PremiumIcon icon={Printer} variant="plain" size={14} color={colors.forest} strokeWidth={2.2} />
+                <Text style={styles.secondaryText}>Print</Text>
+              </PressableScale>
+            ) : null}
             <PressableScale
               containerStyle={styles.secondaryWrap}
               style={styles.secondaryBtn}
-              onPress={() => void downloadInvoice()}
+              onPress={() => void shareInvoice()}
               disabled={busy === 'share'}
               accessibilityRole="button"
               accessibilityLabel={copy.invoiceShareA11y}

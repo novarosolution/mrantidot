@@ -477,14 +477,14 @@ export function AdminSearchPanel({
             </View>
             <Text style={styles.stateTitle}>No matches for “{q}”</Text>
             <Text style={styles.stateText}>
-              Try a booking ref like #MA-1A2B3, a phone number, a customer or technician name, a service or an offer code.
+              Try a booking ref like #A1B2C3, a phone number, a customer or technician name, a service or an offer code.
             </Text>
           </View>
         ) : null}
 
         {!q && !palette ? (
           <Text style={styles.tip}>
-            Find bookings by ref (#MA-1A2B3), customer name or phone; people by name, phone or email; services, offer codes and blog
+            Find bookings by ref (#A1B2C3), customer name or phone; people by name, phone or email; services, offer codes and blog
             posts.
           </Text>
         ) : null}

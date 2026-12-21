@@ -23,6 +23,7 @@ import { LocationProvider } from '@/context/LocationContext';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useCustomerUiCopy } from '@/lib/customer-ui-copy';
 import { registerGlobalErrorHandlers } from '@/lib/registerGlobalErrorHandlers';
+import { installWebInputFocusStyle } from '@/lib/webInputFocus';
 import { setupDefaultFonts } from '@/lib/setupFonts';
 import { colors, design, fonts } from '@/constants/theme';
 import { DEFAULT_CUSTOMER_UI_COPY, fillBrand } from '@/constants/customerUiCopy';
@@ -46,6 +47,7 @@ function AppToastHost() {
 const WEB_ROOT_TITLE = Platform.OS === 'web' ? { title: 'Mr Antidot Admin' } : null;
 
 registerGlobalErrorHandlers();
+installWebInputFocusStyle();
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function BootSplash() {

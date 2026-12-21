@@ -8,7 +8,8 @@ import { StatusBadge, type BadgeTone } from '@/components/ui/StatusBadge';
 import { colors, fonts, spacing, ui } from '@/constants/theme';
 import { api, getApiErrorMessage } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
-import { callPhone, openExternalUrl } from '@/lib/contact';
+import { callPhone, openExternalUrl, whatsAppNumber } from '@/lib/contact';
+import { printHtmlDocument } from '@/lib/invoicePrint';
 import { haptic } from '@/lib/motion';
 import type { Bill, BillPayment, BillState, PartPaymentMode } from '@/types/office';
 
@@ -22,7 +23,7 @@ export const PART_MODE_LABELS: Record<PartPaymentMode, string> = {
 export const PART_MODES = Object.keys(PART_MODE_LABELS) as PartPaymentMode[];
 
 export const BILL_STATE: Record<BillState, { label: string; tone: BadgeTone }> = {
-  pending: { label: 'Pending', tone: 'warning' },
+  pending: { label: 'Not paid', tone: 'warning' },
   partial: { label: 'Part paid', tone: 'sky' },
   paid: { label: 'Paid', tone: 'success' },
 };
@@ -43,12 +44,11 @@ export function paymentReminderText(bill: Bill, businessName = 'Mr Antidot'): st
 }
 
 export function sendPaymentReminder(bill: Bill): void {
-  const digits = (bill.customer.phone ?? '').replace(/\D/g, '');
-  if (digits.length < 10) {
+  const to = whatsAppNumber(bill.customer.phone);
+  if (!to) {
     Toast.show({ type: 'error', text1: 'No mobile number for this customer' });
     return;
   }
-  const to = digits.length === 10 ? `91${digits}` : digits;
   openExternalUrl(`https://wa.me/${to}?text=${encodeURIComponent(paymentReminderText(bill))}`);
 }
 
@@ -155,6 +155,8 @@ export function BillActions({ bill, onRecord }: { bill: Bill; onRecord?: () => v
 
 export type PayTarget = {
   id: string;
+  /** Where the money goes: a job's bill (default) or an AMC contract. */
+  kind?: 'booking' | 'contract';
   invoiceNumber?: string;
   customerName: string;
   total: number;
@@ -166,6 +168,7 @@ export type PayTarget = {
 export function billTarget(bill: Bill): PayTarget {
   return {
     id: bill.id,
+    kind: bill.kind === 'contract' ? 'contract' : 'booking',
     invoiceNumber: bill.invoiceNumber,
     customerName: bill.customer.name,
     total: bill.total,
@@ -217,7 +220,7 @@ export function RecordPaymentSheet({
     setBusy(true);
     try {
       const { data } = await api.post<{ bill: Bill }>(
-        `/admin/office/payments/${current.id}`,
+        current.kind === 'contract' ? `/admin/amc/contracts/${current.id}/payments` : `/admin/office/payments/${current.id}`,
         { amount: value, mode, date, ref: ref.trim(), note: note.trim() },
         { skipErrorToast: true },
       );
@@ -248,7 +251,10 @@ export function RecordPaymentSheet({
     if (!yes) return;
     setBusy(true);
     try {
-      const { data } = await api.delete<{ bill: Bill }>(`/admin/office/payments/${current.id}/${p.id}`, { skipErrorToast: true });
+      const { data } = await api.delete<{ bill: Bill }>(
+        current.kind === 'contract' ? `/admin/amc/contracts/${current.id}/payments/${p.id}` : `/admin/office/payments/${current.id}/${p.id}`,
+        { skipErrorToast: true },
+      );
       Toast.show({ type: 'success', text1: 'Payment removed' });
       if (data.bill) setCurrent(billTarget(data.bill));
       onSaved(data.bill ?? null);
@@ -360,25 +366,21 @@ export function printHtml(title: string, bodyHtml: string): boolean {
     Toast.show({ type: 'info', text1: 'Open the admin in a browser to print or save as PDF' });
     return false;
   }
-  const w = window.open('', '_blank', 'width=900,height=1000');
-  if (!w) {
-    Toast.show({ type: 'error', text1: 'Allow pop-ups to print the report' });
-    return false;
-  }
-  w.document.open();
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+  // Printed from a hidden frame (no pop-up to allow); "Save as PDF" in the print window makes the PDF.
+  const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
 *{box-sizing:border-box}body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d2a22;margin:0;padding:28px;font-size:13px}
-h1{font-size:20px;margin:0}h2{font-size:15px;margin:22px 0 8px}.muted{color:#5d6b62}.head{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #1f6b3a;padding-bottom:12px}
+h1{font-size:20px;margin:0}.logo{display:block;height:52px;width:auto;max-width:280px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 8px}.muted{color:#5d6b62}.head{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #1f6b3a;padding-bottom:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin-top:12px}.grid b{display:inline-block;min-width:110px;color:#5d6b62;font-weight:600}
 table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border:1px solid #d6ddd8;padding:7px 8px;text-align:left;vertical-align:top}th{background:#eef5f0;font-size:12px}
 .lvl{font-weight:700;padding:2px 8px;border-radius:10px;font-size:11px;display:inline-block}.nil{background:#e8f5ec;color:#1f6b3a}.low{background:#eef6fb;color:#1d5d85}.medium{background:#fff4dc;color:#8a5a00}.high{background:#fde8e8;color:#a12626}
 .photos img{width:110px;height:82px;object-fit:cover;border-radius:6px;margin:4px 4px 0 0;border:1px solid #d6ddd8}
 .sign{display:flex;justify-content:space-between;margin-top:46px}.sign div{border-top:1px solid #1d2a22;width:220px;text-align:center;padding-top:6px}
 @media print{body{padding:12mm}button{display:none}}
-</style></head><body>${bodyHtml}<script>window.onload=function(){setTimeout(function(){window.print()},400)}</script></body></html>`);
-  w.document.close();
-  return true;
+</style></head><body>${bodyHtml}</body></html>`;
+  const ok = printHtmlDocument(doc, title);
+  if (!ok) Toast.show({ type: 'error', text1: 'Could not open the print window' });
+  return ok;
 }
 
 const styles = StyleSheet.create({

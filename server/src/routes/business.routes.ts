@@ -941,7 +941,10 @@ businessRouter.get(
       Booking.aggregate<{ amount: number; count: number }>([
         { $match: { status: 'completed', paymentStatus: { $nin: ['paid', 'refunded'] } } },
         { $addFields: { _paid: { $sum: { $ifNull: ['$payments.amount', []] } } } },
-        { $group: { _id: null, amount: { $sum: { $max: [0, { $subtract: ['$amount.total', '$_paid'] }] } }, count: { $sum: 1 } } },
+        // Only bills with money still due (a ₹0 bill is nothing to collect) — matches Payment outstanding.
+        { $addFields: { _due: { $max: [0, { $subtract: ['$amount.total', '$_paid'] }] } } },
+        { $match: { _due: { $gt: 0 } } },
+        { $group: { _id: null, amount: { $sum: '$_due' }, count: { $sum: 1 } } },
       ]),
       Expense.aggregate<{ _id: string; amount: number; count: number }>([
         { $match: { date: { $gte: range.from, $lte: range.to } } },

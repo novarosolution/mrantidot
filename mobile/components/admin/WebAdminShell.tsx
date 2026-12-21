@@ -14,13 +14,16 @@ import {
   Bell,
   BriefcaseBusiness,
   CalendarCheck,
+  CalendarClock,
   CalendarOff,
+  Headset,
   ChartColumn,
   ChevronDown,
   DatabaseBackup,
   Globe,
   HardHat,
   LayoutDashboard,
+  Zap,
   LayoutGrid,
   LogOut,
   Megaphone,
@@ -53,6 +56,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ClockButton } from '@/components/admin/amc/CrmBits';
 import { CommandPalette } from '@/components/admin/search/CommandPalette';
 import { ShortcutsDialog } from '@/components/admin/ShortcutsDialog';
 import { colors, fonts, ui } from '@/constants/theme';
@@ -96,7 +100,10 @@ const NAV_GROUPS: NavGroup[] = [
   {
     key: 'overview',
     label: 'Overview',
-    items: [{ key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: adminRoutes.home, tab: true, match: is('/', '') }],
+    items: [
+      { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: adminRoutes.home, tab: true, match: is('/', '') },
+      { key: 'quick-actions', label: 'Quick actions', icon: Zap, href: adminRoutes.quickActions, match: under('/quick-actions') },
+    ],
   },
   {
     key: 'operations',
@@ -114,12 +121,14 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Business',
     items: [
       { key: 'business', label: 'Overview', icon: Building2, href: adminRoutes.business, match: under('/business') },
+      { key: 'contracts', label: 'Expiry alerts', icon: CalendarClock, href: adminRoutes.contracts, match: under('/contracts', '/contract') },
+      { key: 'support', label: 'Support calls', icon: Headset, href: adminRoutes.support, match: under('/support') },
       { key: 'serviceDesk', label: 'Services desk', icon: Wrench, href: adminRoutes.serviceDesk, match: under('/service-desk') },
       { key: 'outstanding', label: 'Payment outstanding', icon: IndianRupee, href: adminRoutes.outstanding, match: under('/outstanding') },
       { key: 'invoices', label: 'Invoices', icon: ReceiptText, href: adminRoutes.invoices, match: under('/invoices') },
       { key: 'audits', label: 'Audit reports', icon: ClipboardCheck, href: adminRoutes.audits, match: under('/audits', '/audit-edit') },
       { key: 'inquiries', label: 'Inquiries', icon: ClipboardList, href: adminRoutes.inquiries, match: under('/inquiries') },
-      { key: 'reminders', label: 'Reminders', icon: BellRing, href: adminRoutes.reminders, match: under('/reminders') },
+      { key: 'reminders', label: 'Reminders', icon: BellRing, href: adminRoutes.remindersHub, match: under('/reminders-hub', '/reminders') },
       { key: 'expenses', label: 'Expenses', icon: Receipt, href: adminRoutes.expenses, match: under('/expenses') },
       { key: 'material', label: 'Material', icon: Package, href: adminRoutes.material, match: under('/material') },
     ],
@@ -627,7 +636,7 @@ function SearchTrigger({ onPress }: { onPress: () => void }) {
     >
       <Search size={16} color={hovered ? colors.forest : ui.textSecondary} strokeWidth={2.3} />
       <Text style={styles.searchText} numberOfLines={1}>
-        {compact ? 'Search…' : 'Search bookings, customers, phone…'}
+        {compact ? 'Search…' : 'Search name or phone'}
       </Text>
       <View style={styles.searchKbd}>
         <Text style={styles.searchKbdText}>{mod === '⌘' ? '⌘K' : 'Ctrl K'}</Text>
@@ -666,6 +675,7 @@ function TopBar({
         </Text>
       </View>
       <SearchTrigger onPress={onSearch} />
+      <ClockButton variant="bar" />
       <TopButton icon={RefreshCw} label="Refresh" onPress={refresh} spin={spin} />
       <AccountMenu />
     </View>

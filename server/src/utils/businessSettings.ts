@@ -92,7 +92,7 @@ export const DEFAULT_MESSAGES: Record<string, MessageTemplate> = {
   'rescheduled.admin': { title: 'Visit rescheduled', body: 'Customer moved the visit to {date} · {time}. The new time is confirmed.' },
   'confirmed.customer': { title: 'Booking confirmed', body: 'Your service has been confirmed. We will assign a service expert shortly.' },
   'confirmed.admin': { title: 'New booking', body: 'A customer placed a new booking. Review and assign if needed.' },
-  'assigned.customer': { title: 'Visit scheduled', body: 'A service expert has been assigned. Your start code is ready when they arrive.' },
+  'assigned.customer': { title: 'Expert assigned', body: 'A service expert has been assigned. Your start code is ready when they arrive.' },
   'assigned.tech': { title: 'New job assigned', body: 'You have been assigned a new service job.' },
   'in_progress.customer': { title: 'Service in progress', body: 'Treatment has started at your location.' },
   'awaiting_verification.customer': { title: 'Treatment finished', body: 'Review the photos, then share your completion code with the technician.' },
@@ -257,8 +257,10 @@ export function normalizeBusinessSettings(raw: unknown): BusinessSettings {
   const messages: Record<string, MessageTemplate> = { ...d.messages };
   for (const key of Object.keys(DEFAULT_MESSAGES)) {
     const m = rec(msgs[key]);
-    const title = str(m.title, 80);
+    let title = str(m.title, 80);
     const body = str(m.body, 300);
+    // Old default for "technician assigned" read the same as the schedule-confirmed notice; use the new one.
+    if (key === 'assigned.customer' && title === 'Visit scheduled') title = '';
     if (title || body) messages[key] = { title: title || DEFAULT_MESSAGES[key].title, body: body || DEFAULT_MESSAGES[key].body };
   }
 

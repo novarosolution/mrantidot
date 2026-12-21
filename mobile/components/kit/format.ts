@@ -29,8 +29,9 @@ export function formatDayKey(key?: string | null): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
+/** Same reference the customer sees on the website, in the app and in notifications (#A9D42F). */
 export function bookingRef(id: string): string {
-  return `#MA-${id.slice(-5).toUpperCase()}`;
+  return `#${id.slice(-6).toUpperCase()}`;
 }
 
 /**

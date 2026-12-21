@@ -6,7 +6,7 @@ import { colors, fonts, radii, typeScale, ui } from '@/constants/theme';
 import { fillCopy } from '@/constants/customerUiCopy';
 import { useCustomerUiCopy } from '@/lib/customer-ui-copy';
 import { useBusinessSettings } from '@/lib/businessSettings';
-import { gstLabel } from '@/lib/settingsLabels';
+import { gstLabel, gstPercent as currentGstPercent, gstSplit, rupeeExact } from '@/lib/settingsLabels';
 import { haptic } from '@/lib/motion';
 import type { CustomerUiCopy } from '@/types/api';
 
@@ -97,7 +97,20 @@ export function BookBillSummary({
   return (
     <View>
       <BillRow label={copy.billItemTotal} value={rupee(amount.base)} />
-      <BillRow label={gstLabel(copy.billGst, settings, gstOverride)} value={rupee(amount.gst)} />
+      {(gstOverride ?? currentGstPercent(settings)) > 0 ? (
+        (() => {
+          // GST within the state = CGST + SGST, half each — as on the invoice. A ₹0 bill still shows the split.
+          const split = gstSplit(amount.gst, gstOverride ?? currentGstPercent(settings));
+          return (
+            <>
+              <BillRow label={`CGST (${split.halfPercent}%)`} value={rupeeExact(split.cgst)} />
+              <BillRow label={`SGST (${split.halfPercent}%)`} value={rupeeExact(split.sgst)} />
+            </>
+          );
+        })()
+      ) : (
+        <BillRow label={gstLabel(copy.billGst, settings, gstOverride)} value={rupee(amount.gst)} />
+      )}
       {amount.coupon > 0 ? <BillRow label={copy.billCoupon} value={`−${rupee(amount.coupon)}`} accent /> : null}
       <View style={styles.billDivider} />
       <View style={styles.billTotalRow}>

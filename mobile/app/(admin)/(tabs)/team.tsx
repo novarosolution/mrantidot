@@ -4,7 +4,9 @@ import {
   BellRing,
   BriefcaseBusiness,
   Building2,
+  CalendarClock,
   CalendarPlus,
+  Headset,
   ClipboardCheck,
   ClipboardList,
   Contact,
@@ -18,6 +20,7 @@ import {
   ScrollText,
   UserPlus,
   UserRoundPlus,
+  Zap,
 } from 'lucide-react-native';
 import { AdminHubGroup, AdminHubLink } from '@/components/kit/AdminHubLink';
 import { FadeSlideIn } from '@/components/ui/FadeSlideIn';
@@ -97,16 +100,35 @@ const BUSINESS_LINKS: HubLink[] = [
     featured: true,
   },
   {
+    icon: CalendarClock,
+    label: 'Expiry alerts',
+    desc: 'Annual contracts ending soon, renew and collect',
+    href: adminRoutes.contracts,
+    featured: true,
+  },
+  {
+    icon: Headset,
+    label: 'Support calls',
+    desc: 'Complaints and re-treatment until they are closed',
+    href: adminRoutes.support,
+  },
+  {
     icon: ClipboardList,
     label: 'Inquiries',
     desc: 'Note calls & WhatsApp leads, call back on time',
     href: adminRoutes.inquiries,
   },
   {
+    icon: Zap,
+    label: 'Quick actions',
+    desc: 'Enquiry, employees, invoices, leave entry and status',
+    href: adminRoutes.quickActions,
+  },
+  {
     icon: BellRing,
     label: 'Reminders',
-    desc: 'Your tasks and customers’ next service',
-    href: adminRoutes.reminders,
+    desc: 'Tasks, renewals, payments, visits and calls',
+    href: adminRoutes.remindersHub,
   },
   {
     icon: Receipt,

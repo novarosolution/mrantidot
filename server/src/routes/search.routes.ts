@@ -178,7 +178,7 @@ function tokensFilter(tokens: string[], textFields: string[], phoneFields: strin
 const inr = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? `₹${Math.round(n).toLocaleString('en-IN')}` : '');
 
 function bookingRef(id: string): string {
-  return `#MA-${id.slice(-5).toUpperCase()}`;
+  return `#${id.slice(-6).toUpperCase()}`;
 }
 
 const STATUS_LABELS: Record<string, string> = {

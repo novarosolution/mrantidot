@@ -1741,6 +1741,10 @@ export interface Offer {
   maxUses?: number;
   useCount?: number;
   minOrderAmount?: number;
+  /** Only a customer's first booking may use it. */
+  firstBookingOnly?: boolean;
+  /** One booking per customer. */
+  oncePerCustomer?: boolean;
 }
 
 export interface BookingStep {
@@ -1827,7 +1831,11 @@ export interface BookingInvoice {
   /** Extra charges (+) and discounts (−) an admin added, before GST (older servers: missing). */
   adjustments?: Array<{ label: string; amount: number }>;
   amount: BookingAmount;
+  /** Paid so far and still due (older servers: missing). */
+  payment?: { status: 'paid' | 'part' | 'unpaid' | 'refunded'; paid: number; due: number };
   text: string;
+  /** Printable A4 page for Print / Save as PDF (older servers: missing). */
+  html?: string;
 }
 
 export interface AvailableTechnician {
@@ -2101,6 +2109,8 @@ export interface AdminCustomer extends User {
   totalSpend: number;
   /** Bill of bookings not finished yet (pending → awaiting code). */
   openValue?: number;
+  /** Default saved address (list view). */
+  address?: string;
   lastBookingAt?: string;
   statusTag: 'active' | 'inactive' | 'vip';
 }

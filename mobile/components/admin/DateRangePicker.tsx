@@ -126,7 +126,12 @@ export function rangeValueFrom(
 }
 
 export function formatDayKey(key: string, withYear = false): string {
-  const [y, m, d] = key.split('-').map(Number);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(key ?? '');
+  if (!match) return key ?? '';
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  if (!d || m < 1 || m > 12) return key;
   return `${d} ${MONTHS_SHORT[m - 1]}${withYear ? ` ${y}` : ''}`;
 }
 

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { TableText, TableTwoLine, type AdminTableColumn } from '@/components/admin/AdminDataTable';
@@ -129,7 +130,9 @@ export default function AdminLeaveScreen() {
   const [decision, setDecision] = useState<{ leave: AdminLeaveRow; action: Decision } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  // Quick actions → "Leave entry" opens the page with ?add=1, straight into Add leave.
+  const params = useLocalSearchParams<{ add?: string }>();
+  const [addOpen, setAddOpen] = useState(params.add === '1');
   const today = istTodayKey();
 
   const range = view === 'today' ? { from: today, to: today } : resolveDateRange(dateValue);

@@ -83,6 +83,7 @@ export const ChipsInput = memo(function ChipsInput({
         <View style={[styles.inputRow, focused && styles.inputFocused]}>
           <TextInput
             {...textInputDefaults}
+            accessibilityLabel={label}
             value={draft}
             onChangeText={(t) => (t.includes(',') ? commit(t) : setDraft(t))}
             onSubmitEditing={() => commit(draft)}
@@ -103,7 +104,7 @@ export const ChipsInput = memo(function ChipsInput({
             disabled={!draft.trim()}
             style={({ pressed }) => [styles.addBtn, !draft.trim() && styles.addOff, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel="Add tag"
+            accessibilityLabel={`Add to ${label}`}
           >
             <Plus size={16} color={colors.white} strokeWidth={2.6} />
           </Pressable>

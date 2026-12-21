@@ -3,7 +3,7 @@ import type { IBooking, IBookingAdjustment, IBookingStep } from '../models/Booki
 import { Offer, computeOfferDiscount } from '../models/Offer';
 import { Service, type IService } from '../models/Service';
 import { AppError } from './AppError';
-import { initServiceSteps, priceBooking, type BookingAmount } from './booking';
+import { initServiceSteps, isPerSqftService, priceBooking, type BookingAmount } from './booking';
 import { listLabel, type BusinessSettings } from './businessSettings';
 import { couponValue } from './coupons';
 import { bookingMessage, bookingTemplateVars, notifyUser } from './notifications';
@@ -298,7 +298,7 @@ export async function planOrderEdit(
     } else {
       nextOption = undefined;
     }
-    base = nextOption?.price ?? service.basePrice;
+    base = nextOption?.price ?? (isPerSqftService(service) ? 0 : service.basePrice);
   } else if (keyGiven && (wantKey || null) !== (currentOption?.key ?? null)) {
     if (!preWork) throw lockedError(completed);
     if (!service) throw new AppError(400, 'This booking’s service was removed, so its size can’t change.', 'SERVICE_UNAVAILABLE');
@@ -308,7 +308,7 @@ export async function planOrderEdit(
         throw new AppError(400, `Pick ${service.optionsTitle?.toLowerCase() || 'a size'} for ${service.name}.`, 'OPTION_REQUIRED');
       }
       nextOption = undefined;
-      base = service.basePrice;
+      base = isPerSqftService(service) ? 0 : service.basePrice;
     } else {
       const picked = options.find((o) => o.key === wantKey);
       if (!picked) throw new AppError(400, 'That size isn’t offered for this service any more.', 'OPTION_REQUIRED');

@@ -26,13 +26,13 @@ import {
 } from '../utils/booking';
 import { resolveAddressString } from '../utils/addresses';
 import { parseVisitContact } from '../utils/visitContact';
-import { releaseOfferUse, reserveOfferUse } from '../utils/coupons';
+import { assertCouponAllowedForCustomer, releaseOfferUse, reserveOfferUse } from '../utils/coupons';
 import {
   notifyBookingEvent,
   notifyUserFromTemplate,
   notifyWorkOtpEvent,
 } from '../utils/notifications';
-import { computeTechEarning, payConfigFromUser } from '../utils/techPay';
+import { computeTechEarning, payBase, payConfigFromUser } from '../utils/techPay';
 import { applyStepPhotos, MAX_STEP_PHOTOS, normalizeStepPhotoUrls } from '../utils/stepPhotos';
 import {
   appendTracking,
@@ -260,12 +260,16 @@ bookingsRouter.post(
         throw new AppError(400, `Select ${service.optionsTitle?.toLowerCase() || 'a size'} for this service`);
       }
       option = { key: picked.key, label: picked.label, price: picked.price };
-    } else if (req.body.areaSqft && isPerSqftService(service)) {
-      // Per-sq-ft services are priced as rate × area; the area is kept as the booking's "size" label.
-      const area = Number(req.body.areaSqft);
-      option = { key: 'area', label: `${area.toLocaleString('en-IN')} sq ft`, price: Math.round(service.basePrice * area) };
+    } else if (isPerSqftService(service)) {
+      // Per-sq-ft services are priced as rate × area. The rate itself (₹7) is not a visit price:
+      // without an area the team measures on site, so the bill stays at price-after-inspection (₹0).
+      if (req.body.areaSqft) {
+        const area = Number(req.body.areaSqft);
+        option = { key: 'area', label: `${area.toLocaleString('en-IN')} sq ft`, price: Math.round(service.basePrice * area) };
+      }
     }
-    const amount = await computeAmount(option?.price ?? service.basePrice, req.body.couponCode, settings.tax.gstPercent);
+    const perSqftOpen = isPerSqftService(service) && !option;
+    const amount = await computeAmount(option?.price ?? (perSqftOpen ? 0 : service.basePrice), req.body.couponCode, settings.tax.gstPercent);
     const steps = initServiceSteps(service);
     // A technician the customer picked is kept as a preference; auto-assign tries them first.
     const preferredTechnicianId = await preferredTechnician(req.body.technicianId);
@@ -276,6 +280,7 @@ bookingsRouter.post(
     const adminName = byAdmin ? await userName(req.user!.id) : undefined;
 
     const usesCoupon = Boolean(req.body.couponCode) && amount.coupon > 0;
+    if (usesCoupon) await assertCouponAllowedForCustomer(req.body.couponCode, customerId);
     if (usesCoupon && !(await reserveOfferUse(req.body.couponCode))) {
       throw new AppError(400, 'This coupon has reached its usage limit');
     }
@@ -511,6 +516,12 @@ bookingsRouter.post(
     const booking = await Booking.findById(req.params.id);
     if (!booking) throw new AppError(404, 'Booking not found');
     assertTechnicianOwns(req.user!, booking);
+    // A visit can't be started before its day: reports, payroll and the customer's schedule all go by that date.
+    const visitDate = booking.schedule?.date;
+    if (booking.status === 'confirmed' && visitDate && visitDate > localDateKey()) {
+      const shown = new Date(`${visitDate}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+      throw new AppError(400, `This visit is on ${shown}. Start it on that day, or ask the office to move the visit to today.`);
+    }
     try {
       await reserveOtpAttempt(booking._id, 'start');
       verifyStartOtp(booking, req.body.otp);
@@ -559,10 +570,7 @@ bookingsRouter.post(
     // Lock technician pay at completion (same as admin completeBooking).
     if (booking.technicianId && booking.technicianEarning == null) {
       const tech = await User.findById(booking.technicianId).select('payMode payPercent payFlat');
-      booking.technicianEarning = computeTechEarning(
-        booking.amount?.total ?? 0,
-        payConfigFromUser(tech),
-      );
+      booking.technicianEarning = computeTechEarning(payBase(booking.amount), payConfigFromUser(tech));
     }
     await booking.save();
     await incrementTechnicianJobsDone(booking.technicianId);
@@ -796,10 +804,7 @@ async function completeBooking(booking: IBooking, override = false): Promise<IBo
   const tech = booking.technicianId
     ? await User.findById(booking.technicianId).select('payMode payPercent payFlat')
     : null;
-  booking.technicianEarning = computeTechEarning(
-    booking.amount?.total ?? 0,
-    payConfigFromUser(tech),
-  );
+  booking.technicianEarning = computeTechEarning(payBase(booking.amount), payConfigFromUser(tech));
   booking.status = 'completed';
   booking.workCompletedAt = new Date();
   if (override) {

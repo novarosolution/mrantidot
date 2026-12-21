@@ -18,6 +18,8 @@ import {
   type IContract,
   type ISupportCall,
 } from '../models/Contract';
+import { Inquiry } from '../models/Inquiry';
+import { LeaveRequest } from '../models/LeaveRequest';
 import { Reminder } from '../models/Reminder';
 import { Staff, StaffAttendance } from '../models/Staff';
 import { User } from '../models/User';
@@ -404,6 +406,27 @@ amcRouter.delete(
   }),
 );
 
+
+/** `YYYY-MM-DD` plus whole months (the day is clamped to the month's length). */
+function addMonthsKey(key: string, months: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+
+/** Whole months from `from` to `to` when `to` is the day before a month boundary (10 Dec → 9 Dec = 12), else 0. */
+function monthsSpan(from: string, to: string): number {
+  for (let n = 1; n <= 60; n += 1) {
+    const end = addDays(addMonthsKey(from, n), -1);
+    if (end === to) return n;
+    if (end > to) return 0;
+  }
+  return 0;
+}
+
 amcRouter.post(
   '/contracts/:id/renew',
   ...adminOnly,
@@ -415,8 +438,11 @@ amcRouter.post(
     if (old.renewedToId) throw new AppError(400, 'This contract is already renewed.');
     const b = request.body as Record<string, unknown>;
     const from = dayKey(b.fromDate, 'start date') ?? addDays(old.toDate, 1);
+    // A contract of whole months (1 year = 10 Dec → 9 Dec next year) renews for the same months, so a leap
+    // year does not end it a day early; any other length keeps the same number of days.
+    const wholeMonths = monthsSpan(old.fromDate, old.toDate);
     const length = daysInclusive(old.fromDate, old.toDate);
-    const to = dayKey(b.toDate, 'end date') ?? addDays(from, length - 1);
+    const to = dayKey(b.toDate, 'end date') ?? (wholeMonths ? addDays(addMonthsKey(from, wholeMonths), -1) : addDays(from, length - 1));
     const doc: Record<string, unknown> = { cancelled: false, payments: [] };
     await applyContract(
       doc,
@@ -855,7 +881,7 @@ async function clockJson(userId: string) {
   const att = staff ? await StaffAttendance.findOne({ staffId: staff._id, date: today }) : null;
   return {
     today,
-    staff: staff ? { id: String(staff._id), code: String(staff.empNo), name: staff.name, designation: staff.designation } : null,
+    staff: staff ? { id: String(staff._id), code: `S-${String(staff.empNo).padStart(3, '0')}`, name: staff.name, designation: staff.designation } : null,
     attendance: att ? { status: att.status, inTime: att.inTime, outTime: att.outTime } : { status: 'not_marked' },
     clockedIn: Boolean(att && att.inTime && !att.outTime),
   };
@@ -918,19 +944,30 @@ amcRouter.get(
       contractRows,
       visitRows,
       bookingsToday,
-      invoicesToday,
-      invoicesMonth,
+      invoiceRows,
+      unassignedOpen,
+      openVisitsToday,
       supportOpen,
       supportClosedMonth,
       supportOpenedMonth,
       customersTotal,
       customersNew,
+      inquiriesNew,
+      inquiriesFollow,
+      inquiriesDueToday,
+      staffActive,
+      techniciansTotal,
+      leavePending,
+      leaveToday,
+      allTimeRows,
+      bookingsAll,
     ] = await Promise.all([
       Reminder.countDocuments({ done: false }),
       Reminder.countDocuments({ done: false, dueDate: today }),
       Reminder.countDocuments({ done: false, dueDate: { $lt: today } }),
       Contract.countDocuments(stateFilter('expiring', today)),
-      Contract.countDocuments({ ...stateFilter('expired', today), toDate: { $gte: addDays(today, -90), $lt: today } }),
+      // Same rule as Contracts → "Follow up" / "Ended": every ended contract not renewed or cancelled.
+      Contract.countDocuments(stateFilter('expired', today)),
       Contract.countDocuments({ cancelled: { $ne: true }, renewedToId: { $exists: false }, toDate: { $gte: today } }),
       Booking.aggregate<{ count: number; due: number }>([
         { $match: { status: 'completed', paymentStatus: { $nin: ['paid', 'refunded'] } } },
@@ -946,13 +983,34 @@ amcRouter.get(
         { $group: { _id: null, overdue: { $sum: { $cond: [{ $lt: ['$visits.date', today] }, 1, 0] } }, week: { $sum: 1 } } },
       ]),
       Booking.countDocuments({ 'schedule.date': today, status: { $nin: ['cancelled'] } }),
-      Booking.countDocuments({ status: 'completed', workCompletedAt: { $gte: dayStart, $lt: dayEnd } }),
-      Booking.countDocuments({ status: 'completed', workCompletedAt: { $gte: monthStartAt, $lt: dayEnd } }),
+      // Bill date as on the Invoices page (BILL_FIELDS._billAt: work completed, else last update).
+      Booking.aggregate<{ today: number; month: number }>([
+        { $match: { status: 'completed' } },
+        ...BILL_FIELDS,
+        { $match: { _billAt: { $gte: monthStartAt, $lt: dayEnd } } },
+        { $group: { _id: null, month: { $sum: 1 }, today: { $sum: { $cond: [{ $gte: ['$_billAt', dayStart] }, 1, 0] } } } },
+      ]),
+      // Services desk: open bookings with no technician yet, and open visits today (same as /office/desk).
+      Booking.countDocuments({ status: { $in: ['pending', 'confirmed'] }, technicianId: null }),
+      Booking.countDocuments({ status: { $in: ['pending', 'confirmed', 'in_progress', 'awaiting_verification'] }, 'schedule.date': today }),
       SupportCall.countDocuments({ status: { $ne: 'closed' } }),
       SupportCall.countDocuments({ status: 'closed', closedAt: { $gte: monthStartAt } }),
       SupportCall.countDocuments({ openedOn: { $gte: monthStart, $lte: today } }),
       User.countDocuments({ role: 'customer' }),
       User.countDocuments({ role: 'customer', createdAt: { $gte: monthStartAt } }),
+      Inquiry.countDocuments({ status: 'new' }),
+      Inquiry.countDocuments({ status: 'follow_up' }),
+      Inquiry.countDocuments({ status: { $in: ['new', 'follow_up'] }, followUpDate: { $lte: today } }),
+      Staff.countDocuments({}),
+      User.countDocuments({ role: 'technician' }),
+      LeaveRequest.countDocuments({ status: 'pending' }),
+      LeaveRequest.countDocuments({ status: 'approved', from: { $lte: today }, to: { $gte: today } }),
+      // Same revenue rule as the dashboard: completed jobs, amount incl. GST, cancelled never counts.
+      Booking.aggregate<{ revenue: number; jobs: number }>([
+        { $match: { status: 'completed' } },
+        { $group: { _id: null, revenue: { $sum: { $ifNull: ['$amount.total', 0] } }, jobs: { $sum: 1 } } },
+      ]),
+      Booking.countDocuments({}),
     ]);
     const contractDue = contractRows.reduce(
       (acc, c) => {
@@ -976,11 +1034,22 @@ amcRouter.get(
         jobs: jobDue[0]?.count ?? 0,
         contracts: contractDue.count,
       },
-      service: { contractVisits: visitRows[0]?.week ?? 0, overdue: visitRows[0]?.overdue ?? 0, bookingsToday, total: (visitRows[0]?.week ?? 0) + bookingsToday },
-      invoices: { today: invoicesToday, month: invoicesMonth },
+      service: {
+        contractVisits: visitRows[0]?.week ?? 0,
+        overdue: visitRows[0]?.overdue ?? 0,
+        bookingsToday,
+        total: (visitRows[0]?.week ?? 0) + bookingsToday,
+        unassigned: unassignedOpen,
+        openToday: openVisitsToday,
+      },
+      invoices: { today: invoiceRows[0]?.today ?? 0, month: invoiceRows[0]?.month ?? 0 },
       support: { open: supportOpen, closedMonth: supportClosedMonth, openedMonth: supportOpenedMonth },
       customers: { total: customersTotal, newMonth: customersNew },
       contracts: { active: activeContracts },
+      inquiries: { new: inquiriesNew, followUp: inquiriesFollow, dueToday: inquiriesDueToday, open: inquiriesNew + inquiriesFollow },
+      employees: { staff: staffActive, technicians: techniciansTotal, total: staffActive + techniciansTotal },
+      leave: { pending: leavePending, onLeaveToday: leaveToday },
+      allTime: { revenue: Math.round(allTimeRows[0]?.revenue ?? 0), completedJobs: allTimeRows[0]?.jobs ?? 0, bookings: bookingsAll },
     });
   }),
 );

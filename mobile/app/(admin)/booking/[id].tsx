@@ -48,9 +48,9 @@ import { haptic, stagger } from '@/lib/motion';
 import { stepPhotoUrls } from '@/lib/stepPhotos';
 import { DEFAULT_BOOKING_SLOT, isSlotStarted, isTimeStarted, localDateKey } from '@/lib/dates';
 import { firstOpenSlot } from '@/components/kit/ScheduleSlotPicker';
+import { bookingRef } from '@/components/kit/format';
 import {
   bookingCustomerName,
-  bookingRef,
   bookingStatusLabel,
   bookingRequestedScheduleDisplay,
   bookingScheduleDisplay,
@@ -643,7 +643,8 @@ export default function AdminBookingDetailScreen() {
         {booking.status !== 'cancelled' ? (
           <FadeSlideIn delay={stagger(6)} slideFrom={14}>
             <BookingInvoiceCard bookingId={booking.id}
-              refreshKey={`${booking.status}|${booking.schedule.date}|${booking.schedule.slot}|${booking.schedule.time ?? ''}|${booking.amount?.total ?? ''}|${booking.orderHistory?.length ?? 0}`} />
+              paid={booking.paymentStatus === 'paid'}
+              refreshKey={`${booking.status}|${booking.paymentStatus ?? ''}|${booking.schedule.date}|${booking.schedule.slot}|${booking.schedule.time ?? ''}|${booking.amount?.total ?? ''}|${booking.orderHistory?.length ?? 0}`} />
           </FadeSlideIn>
         ) : null}
 

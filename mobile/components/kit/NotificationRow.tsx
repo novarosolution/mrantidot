@@ -7,6 +7,7 @@ import type { CustomerUiCopy } from '@/types/api';
 import type { LucideIcon } from 'lucide-react-native';
 import { ArrowRight, ChevronRight, ExternalLink, Megaphone } from 'lucide-react-native';
 import { AppIcons } from '@/constants/appIcons';
+import { bookingRef } from '@/components/kit/format';
 import type { AppNotification } from '@/types/api';
 import { colors, fonts, radii, spacing, typeScale, ui } from '@/constants/theme';
 
@@ -102,6 +103,12 @@ function NotificationRowComponent({
         <Text style={styles.bodyText} numberOfLines={2}>
           {item.body}
         </Text>
+        {/* Which booking — older texts don't name it. */}
+        {item.bookingId && !item.body.includes(bookingRef(item.bookingId)) ? (
+          <Text style={styles.refText} numberOfLines={1}>
+            {bookingRef(item.bookingId)}
+          </Text>
+        ) : null}
         {linkText ? (
           <View style={styles.linkPill}>
             <LinkIcon size={12} color={ui.brand} strokeWidth={2.4} />
@@ -169,6 +176,7 @@ const styles = StyleSheet.create({
   when: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: ui.textTertiary },
   whenUnread: { color: ui.brand, fontFamily: fonts.bodySemi },
   bodyText: { ...typeScale.caption, marginTop: 3, color: ui.textSecondary },
+  refText: { fontFamily: fonts.bodySemi, fontSize: 11.5, marginTop: 3, color: ui.textTertiary, letterSpacing: 0.3 },
   trail: { alignSelf: 'center' },
   linkPill: {
     flexDirection: 'row',

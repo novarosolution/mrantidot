@@ -63,7 +63,8 @@ export default function SettingsScreen() {
     if (!name.trim()) next.name = ui.settingsNameRequired;
     if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) next.email = ui.settingsEmailInvalid;
     const digits = phone.replace(/\D/g, '');
-    if (phone.trim() && (digits.length < 10 || digits.length > 12)) next.phone = ui.settingsPhoneInvalid;
+    const mobile = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits;
+    if (phone.trim() && !/^[0-9]{10}$/.test(mobile)) next.phone = ui.settingsPhoneInvalid;
     return next;
   }
 

@@ -64,7 +64,8 @@ export async function offerStatsFor(codes: string[]): Promise<Map<string, OfferS
         revenue: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, { $ifNull: ['$amount.total', 0] }, 0] } },
         bookedValue: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, { $ifNull: ['$amount.total', 0] }, 0] } },
         customers: { $addToSet: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$customerId', '$$REMOVE'] } },
-        lastUsedAt: { $max: '$createdAt' },
+        // Last use = latest booking that still counts (cancelled ones are left out, like `uses`).
+        lastUsedAt: { $max: { $cond: [{ $ne: ['$status', 'cancelled'] }, '$createdAt', null] } },
       },
     },
   ]);

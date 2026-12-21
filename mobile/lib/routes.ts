@@ -139,8 +139,13 @@ export const adminRoutes = {
   payroll: '/(admin)/payroll',
   /* Business tools */
   business: '/(admin)/business',
+  contracts: '/(admin)/contracts',
+  contract: (id: string) => `/(admin)/contract/${id}` as const,
+  support: '/(admin)/support',
   inquiries: '/(admin)/inquiries',
   reminders: '/(admin)/reminders',
+  remindersHub: '/(admin)/reminders-hub',
+  quickActions: '/(admin)/quick-actions',
   expenses: '/(admin)/expenses',
   material: '/(admin)/material',
   /* Office: services desk, bills, invoices, audits, employees */

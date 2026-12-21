@@ -1,5 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check } from 'lucide-react-native';
+import { useState } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { PestImage } from '@/components/kit/ServiceThumb';
 import { SERVICE_TYPE_META } from '@/constants/serviceTypeMeta';
@@ -10,6 +11,9 @@ import { colors, fonts, gradients, premium, spacing } from '@/constants/theme';
 import { adminContentWidth } from '@/lib/webAdmin';
 
 const COLS = 3;
+const MAX_COLS = 6;
+/** Narrowest a tile gets before the grid drops a column. */
+const MIN_TILE = 120;
 const GAP = 10;
 
 function tileWidth(contentInset = 48) {
@@ -31,7 +35,10 @@ export function PestTypePicker({
   contentInset?: number;
 }) {
   const settings = useBusinessSettings();
-  const width = tileWidth(contentInset);
+  // Measured width of the grid itself, so tiles fill the card on every layout (desktop column, phone).
+  const [gridWidth, setGridWidth] = useState(0);
+  const cols = gridWidth > 0 ? Math.max(COLS, Math.min(MAX_COLS, Math.floor((gridWidth + GAP) / (MIN_TILE + GAP)))) : COLS;
+  const width = gridWidth > 0 ? Math.floor((gridWidth - GAP * (cols - 1)) / cols) : tileWidth(contentInset);
   const items = settings.lists.pestTypes.filter((p) => isServiceTypeKey(p.key) && (p.active || value.includes(p.key as ServiceTypeKey)));
   const activeKeys = items.filter((p) => p.active).map((p) => p.key as ServiceTypeKey);
   const allSelected = activeKeys.length > 0 && activeKeys.every((k) => value.includes(k));
@@ -53,7 +60,7 @@ export function PestTypePicker({
         </Pressable>
       </View>
 
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={(e) => setGridWidth(Math.floor(e.nativeEvent.layout.width))}>
         {items.map((p) => {
           const key = p.key as ServiceTypeKey;
           const meta = SERVICE_TYPE_META[key];

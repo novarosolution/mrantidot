@@ -17,6 +17,8 @@ export interface BillPayment {
 /** One completed booking's bill: total, paid so far and what is still due. */
 export interface Bill {
   id: string;
+  /** 'contract' = an AMC contract's charges (Payment outstanding → AMC contracts). */
+  kind?: 'contract';
   ref: string;
   invoiceNumber: string;
   billDate: string;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ChevronRight, ClipboardCheck, FileCheck2, FileText, IndianRupee, ReceiptText, type LucideIcon } from 'lucide-react-native';
+import { CalendarClock, ChevronRight, ClipboardCheck, FileCheck2, FileText, Headset, IndianRupee, ReceiptText, type LucideIcon } from 'lucide-react-native';
 import { formatINR, formatIndianNumber } from '@/components/charts/chartFormat';
 import { AdminListShell } from '@/components/kit/AdminListShell';
 import { ListEmptyRetry } from '@/components/ui/ListEmptyRetry';
@@ -10,6 +10,7 @@ import { api, getApiErrorMessage, screenLoadConfig } from '@/lib/api';
 import { adminRoutes, appPush } from '@/lib/routes';
 import { useStaleFocusRefresh } from '@/lib/useStaleFocusRefresh';
 import { useWideWebLayout } from '@/lib/webAdmin';
+import type { AmcHub } from '@/types/amc';
 import type { ServiceDesk } from '@/types/office';
 
 type Tone = { bg: string; border: string; ink: string; badge: string };
@@ -68,13 +69,18 @@ function DeskCard({
 export default function AdminServiceDeskScreen() {
   const wide = useWideWebLayout();
   const [data, setData] = useState<ServiceDesk | null>(null);
+  const [hub, setHub] = useState<AmcHub | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const { data: res } = await api.get<ServiceDesk>('/admin/office/desk', { ...screenLoadConfig, skipCache: true });
-      setData(res);
+      const [desk, hubRes] = await Promise.all([
+        api.get<ServiceDesk>('/admin/office/desk', { ...screenLoadConfig, skipCache: true }),
+        api.get<AmcHub>('/admin/amc/hub', { ...screenLoadConfig, skipCache: true, skipErrorToast: true }).catch(() => null),
+      ]);
+      setData(desk.data);
+      setHub(hubRes?.data ?? null);
       setError(null);
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not load the services desk'));
@@ -114,7 +120,7 @@ export default function AdminServiceDeskScreen() {
                 title="Service manage"
                 count={formatIndianNumber(data.manage.open)}
                 lead="Assign & manage services"
-                desc={`${data.manage.unassigned} waiting for a technician · ${data.manage.today} visits today`}
+                desc={`${data.manage.unassigned} waiting for a technician · ${data.manage.today} ${data.manage.today === 1 ? 'visit' : 'visits'} today`}
                 tone={TONES.blue}
                 onPress={() => appPush(adminRoutes.bookingsFiltered({ status: 'pending,confirmed,in_progress,awaiting_verification' }))}
               />
@@ -136,20 +142,56 @@ export default function AdminServiceDeskScreen() {
                 title="Audit report"
                 count={formatIndianNumber(data.audits.total)}
                 lead="Generate audit report"
-                desc={`${data.audits.submitted} submitted · ${data.audits.draft} drafts · print or PDF for the client`}
+                desc={`${data.audits.submitted} submitted · ${data.audits.draft} ${data.audits.draft === 1 ? 'draft' : 'drafts'} · print or PDF for the client`}
                 tone={TONES.red}
                 onPress={() => appPush(adminRoutes.audits)}
               />
             </View>
             <View style={wide ? styles.half : undefined}>
               <DeskCard
+                icon={CalendarClock}
+                title="Expiry alerts"
+                count={formatIndianNumber(hub?.renewals.total ?? 0)}
+                lead={hub?.renewals.expired && !hub.renewals.expiring ? 'Ended, not renewed' : 'Contracts ending soon'}
+                desc={
+                  hub
+                    ? `${hub.renewals.expiring} ending in ${hub.soonDays} days · ${hub.renewals.expired} ended, not renewed`
+                    : 'Annual services, renew the ones that end, and see what is still unpaid'
+                }
+                tone={TONES.amber}
+                onPress={() => appPush(adminRoutes.contracts)}
+              />
+            </View>
+            <View style={wide ? styles.half : undefined}>
+              <DeskCard
+                icon={Headset}
+                title="Support calls"
+                count={formatIndianNumber(hub?.support.open ?? 0)}
+                lead="Open complaints"
+                desc="Log a complaint or a re-treatment and close it when the visit is done"
+                tone={TONES.red}
+                onPress={() => appPush(adminRoutes.support)}
+              />
+            </View>
+            <View style={wide ? styles.half : undefined}>
+              <DeskCard
                 icon={IndianRupee}
                 title="Payment outstanding"
-                count={formatIndianNumber(data.outstanding.count)}
-                lead={`${formatINR(data.outstanding.due)} to collect`}
-                desc="Total bill, paid and outstanding · record part payments · WhatsApp reminder"
+                count={formatIndianNumber(hub ? hub.payments.count : data.outstanding.count)}
+                lead={`${formatINR(hub ? hub.payments.due : data.outstanding.due)} to collect`}
+                desc={
+                  hub
+                    ? `${hub.payments.jobs} job bill${hub.payments.jobs === 1 ? '' : 's'} · ${hub.payments.contracts} contract${hub.payments.contracts === 1 ? '' : 's'} · record part payments · WhatsApp reminder`
+                    : 'Total bill, paid and outstanding · record part payments · WhatsApp reminder'
+                }
                 tone={TONES.amber}
-                onPress={() => appPush(adminRoutes.outstanding)}
+                onPress={() =>
+                  appPush(
+                    hub && hub.payments.jobs === 0 && hub.payments.contracts > 0
+                      ? { pathname: adminRoutes.outstanding, params: { source: 'contracts' } }
+                      : adminRoutes.outstanding,
+                  )
+                }
               />
             </View>
             <View style={wide ? styles.half : undefined}>

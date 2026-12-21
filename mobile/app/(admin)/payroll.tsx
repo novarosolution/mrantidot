@@ -145,7 +145,7 @@ function JobRow({ job }: { job: PayrollJob }) {
       </View>
       <View style={styles.money}>
         <Text style={styles.moneyMain}>{formatINR(job.earning)}</Text>
-        <Text style={styles.moneySub}>of {formatINR(job.jobValue)}</Text>
+        <Text style={styles.moneySub}>of {formatINR(job.jobValue)} before GST</Text>
       </View>
     </Pressable>
   );
@@ -386,7 +386,7 @@ export default function AdminPayrollScreen() {
       const content = csvSections([
         {
           title: `Mr Antidot payroll · ${formatRangeLabel({ from: data.from, to: data.to })} (completed jobs by visit date; due = take-home + adjustments − paid)`,
-          headers: ['Technician', 'Phone', 'Pay rule', 'Jobs', 'Job value (INR)', 'Take-home (INR)', 'Adjustments (INR)', 'Paid (INR)', 'Due (INR)'],
+          headers: ['Technician', 'Phone', 'Pay rule', 'Jobs', 'Job value before GST (INR)', 'Take-home (INR)', 'Adjustments (INR)', 'Paid (INR)', 'Due (INR)'],
           rows: summaryRows,
         },
         {
@@ -400,7 +400,7 @@ export default function AdminPayrollScreen() {
             'Size',
             'Customer',
             'Customer phone',
-            'Job value (INR)',
+            'Job value before GST (INR)',
             'Take-home (INR)',
             'Take-home basis',
             'Completed at (IST)',
@@ -485,7 +485,7 @@ export default function AdminPayrollScreen() {
         minWidth: 140,
         render: (j) => <TableTwoLine title={j.customerName} sub={j.customerPhone} strong={false} />,
       },
-      { key: 'value', title: 'Job value', width: 112, align: 'right', render: (j) => <TableText>{formatINR(j.jobValue)}</TableText> },
+      { key: 'value', title: 'Value (pre-GST)', width: 124, align: 'right', render: (j) => <TableText>{formatINR(j.jobValue)}</TableText> },
       {
         key: 'earn',
         title: 'Take-home',

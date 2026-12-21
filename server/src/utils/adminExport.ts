@@ -61,7 +61,7 @@ function istDateTime(value: unknown): string {
 const idOf = (v: unknown): string => (v == null ? '' : String(v));
 const refOf = (v: unknown): string => {
   const id = idOf(v);
-  return id ? `#MA-${id.slice(-5).toUpperCase()}` : '';
+  return id ? `#${id.slice(-6).toUpperCase()}` : '';
 };
 
 type Doc = Record<string, unknown>;
@@ -181,7 +181,7 @@ export const EXPORT_DATASETS: Dataset[] = [
       'ref', 'bookingId', 'createdAt', 'source', 'bookedByAdmin', 'visitDate', 'visitSlot', 'visitTime', 'status',
       'customerName', 'customerPhone', 'customerEmail', 'technicianName', 'technicianPhone', 'service', 'sizeOption',
       'propertyType', 'address', 'paymentMethod', 'paymentStatus', 'paidAt', 'paidVia', 'paymentRef', 'baseAmount',
-      'gstPercent', 'gst', 'coupon', 'couponCode', 'adjustments', 'adjustmentLines', 'total', 'technicianEarning',
+      'gstPercent', 'gst', 'cgst', 'sgst', 'coupon', 'couponCode', 'adjustments', 'adjustmentLines', 'total', 'technicianEarning',
       'workStartedAt', 'workCompletedAt',
       'rescheduleCount', 'cancelReason', 'cancelledAt',
     ],
@@ -229,6 +229,9 @@ export const EXPORT_DATASETS: Dataset[] = [
         baseAmount: amount.base,
         gstPercent: amount.gstPercent ?? 18,
         gst: amount.gst,
+        // GST within the state: CGST + SGST, half each (as printed on the invoice).
+        cgst: Math.round((Number(amount.gst) || 0) * 50) / 100,
+        sgst: Math.round(((Number(amount.gst) || 0) - Math.round((Number(amount.gst) || 0) * 50) / 100) * 100) / 100,
         coupon: amount.coupon,
         couponCode: d.couponCode,
         // Admin extra charges (+) and discounts (−) before GST: the net, then each line.

@@ -17,10 +17,25 @@ export function callPhone(phone: string, copy?: ContactFailCopy) {
   open(`tel:${phone.replace(/[^\d+]/g, '')}`, copy);
 }
 
-/** wa.me needs digits only with country code; bare 10-digit numbers are treated as Indian (+91). */
+/**
+ * Number for wa.me: digits only, with country code. A bare 10-digit number, or one written with a leading 0
+ * (08320…), is treated as Indian (+91). Undefined when there is no usable number.
+ */
+export function whatsAppNumber(phone?: string | null): string | undefined {
+  let n = (phone ?? '').replace(/\D/g, '');
+  if (n.length === 11 && n.startsWith('0')) n = n.slice(1);
+  if (n.length < 10) return undefined;
+  return n.length === 10 ? `91${n}` : n;
+}
+
+/** Opens a WhatsApp chat with the number. */
 export function openWhatsApp(phone: string, copy?: ContactFailCopy) {
-  const n = phone.replace(/\D/g, '');
-  open(`https://wa.me/${n.length === 10 ? `91${n}` : n}`, copy);
+  const n = whatsAppNumber(phone);
+  if (!n) {
+    appToast.error(copy?.contactOpenFailed ?? FALLBACK.contactOpenFailed, 'No mobile number');
+    return;
+  }
+  open(`https://wa.me/${n}`, copy);
 }
 
 export function sendEmail(email: string, copy?: ContactFailCopy) {

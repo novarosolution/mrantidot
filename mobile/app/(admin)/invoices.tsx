@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -21,19 +22,24 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { colors, fonts, spacing, ui } from '@/constants/theme';
 import { api, getApiErrorMessage, screenLoadConfig } from '@/lib/api';
 import { confirmAsync } from '@/lib/confirm';
+import { canPrintInvoices, printBookingInvoice } from '@/lib/invoicePrint';
+import { gstSplit, rupeeExact } from '@/lib/settingsLabels';
 import { haptic } from '@/lib/motion';
 import { adminRoutes, appPush } from '@/lib/routes';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { useStaleFocusRefresh } from '@/lib/useStaleFocusRefresh';
 import type { Bill, InvoiceKind, InvoicesPage, InvoiceTotals } from '@/types/office';
 
-type When = 'today' | 'range';
+// "Today's invoices" as in the old app, "All invoices" (default) and a date range.
+type When = 'today' | 'all' | 'range';
 
 export default function AdminInvoicesScreen() {
   const [kind, setKind] = useState<InvoiceKind>('gst');
-  const [when, setWhen] = useState<When>('today');
+  // `?when=today|month` opens with that period (Quick actions → Invoices counts this month's bills).
+  const params = useLocalSearchParams<{ when?: string }>();
+  const [when, setWhen] = useState<When>(params.when === 'today' ? 'today' : params.when === 'month' ? 'range' : 'all');
   const [rangeValue, setRangeValue] = useState<DateRangeValue>({ preset: 'thisMonth' });
-  const range = when === 'today' ? { from: istTodayKey(), to: istTodayKey() } : resolveDateRange(rangeValue);
+  const range = when === 'all' ? null : when === 'today' ? { from: istTodayKey(), to: istTodayKey() } : resolveDateRange(rangeValue);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const [gstRate, setGstRate] = useState(18);
@@ -90,6 +96,15 @@ export default function AdminInvoicesScreen() {
     [kind, gstRate, list],
   );
 
+  const print = useCallback(async (b: Bill) => {
+    try {
+      Toast.show({ type: 'info', text1: `Opening ${b.invoiceNumber}`, text2: 'Pick “Save as PDF” to download, or a printer to print' });
+      if (!(await printBookingInvoice(b.id))) Toast.show({ type: 'info', text1: 'Open the admin in a browser to print' });
+    } catch (err) {
+      Toast.show({ type: 'error', text1: getApiErrorMessage(err, 'Could not open the invoice') });
+    }
+  }, []);
+
   const columns = useMemo<AdminTableColumn<Bill>[]>(
     () => [
       {
@@ -111,10 +126,20 @@ export default function AdminInvoicesScreen() {
         ? [
             {
               key: 'gst',
-              title: 'GST',
-              width: 96,
+              title: 'GST (CGST + SGST)',
+              width: 170,
               align: 'right' as const,
-              render: (b: Bill) => <TableTwoLine align="right" strong={false} title={formatINR(b.gst)} sub={`${b.gstPercent}%`} />,
+              render: (b: Bill) => {
+                const s = gstSplit(b.gst, b.gstPercent);
+                return (
+                  <TableTwoLine
+                    align="right"
+                    strong={false}
+                    title={`${formatINR(b.gst)} · ${b.gstPercent}%`}
+                    sub={`${rupeeExact(s.cgst)} + ${rupeeExact(s.sgst)} (${s.halfPercent}% each)`}
+                  />
+                );
+              },
             },
           ]
         : []),
@@ -123,16 +148,20 @@ export default function AdminInvoicesScreen() {
       {
         key: 'act',
         title: '',
-        width: 150,
-        render: (b) =>
-          b.paid > 0 ? (
-            <Text style={styles.locked}>Paid · type locked</Text>
-          ) : (
-            <BizPill label={kind === 'gst' ? 'Make Non-GST' : 'Make GST'} onPress={() => void switchType(b)} />
-          ),
+        width: 220,
+        render: (b) => (
+          <View style={styles.actions}>
+            {canPrintInvoices ? <BizPill label="Print" onPress={() => void print(b)} /> : null}
+            {b.paid > 0 ? (
+              <Text style={styles.locked}>Paid · type locked</Text>
+            ) : (
+              <BizPill label={kind === 'gst' ? 'Make Non-GST' : 'Make GST'} onPress={() => void switchType(b)} />
+            )}
+          </View>
+        ),
       },
     ],
-    [kind, switchType],
+    [kind, switchType, print],
   );
 
   const header = (
@@ -148,6 +177,7 @@ export default function AdminInvoicesScreen() {
       <View style={styles.gap} />
       <SegmentedTabs
         tabs={[
+          { key: 'all', label: 'All invoices' },
           { key: 'today', label: 'Today’s invoices' },
           { key: 'range', label: 'Date range' },
         ]}
@@ -177,7 +207,7 @@ export default function AdminInvoicesScreen() {
       <AdminSearchField value={search} onChangeText={setSearch} placeholder="Search customer name or phone" />
       <Text style={styles.hint}>
         {kind === 'gst'
-          ? 'Bills with GST added. Open one to download or share the invoice.'
+          ? 'Bills with GST added. Print gives the invoice as paper or a PDF; open one to share it.'
           : 'Bills without GST. “Make GST” adds GST to an unpaid bill.'}
       </Text>
     </View>
@@ -197,18 +227,28 @@ export default function AdminInvoicesScreen() {
         onRowPress={(b) => appPush(adminRoutes.booking(b.id))}
         rowLabel={(b) => `Invoice ${b.invoiceNumber}, ${b.customer.name}, ${formatINR(b.total)}. Open booking`}
         noun="invoices"
-        emptyTitle={debouncedSearch ? 'No invoices match' : when === 'today' ? 'No invoices found' : 'No invoices in these dates'}
-        emptyMessage={debouncedSearch ? 'Try another search' : when === 'today' ? 'No invoices generated today' : 'Pick other dates'}
+        emptyTitle={debouncedSearch ? 'No invoices match' : when === 'all' ? 'No invoices yet' : when === 'today' ? 'No invoices found' : 'No invoices in these dates'}
+        emptyMessage={debouncedSearch ? 'Try another search' : when === 'all' ? 'Completed jobs show up here as bills.' : when === 'today' ? 'No invoices generated today' : 'Pick other dates'}
         skeletonVariant="payroll"
         renderCard={(b) => (
           <BillCard
             bill={b}
             onPress={() => appPush(adminRoutes.booking(b.id))}
-            extraLine={kind === 'gst' ? `Taxable ${formatINR(b.taxable)} + GST ${b.gstPercent}% ${formatINR(b.gst)}` : 'Non-GST bill'}
+            extraLine={
+              kind === 'gst'
+                ? (() => {
+                    const s = gstSplit(b.gst, b.gstPercent);
+                    return `Taxable ${formatINR(b.taxable)} + CGST ${s.halfPercent}% ${rupeeExact(s.cgst)} + SGST ${s.halfPercent}% ${rupeeExact(s.sgst)}`;
+                  })()
+                : 'Non-GST bill'
+            }
             footer={
-              b.paid > 0 ? undefined : (
-                <BizPill label={kind === 'gst' ? 'Make Non-GST' : 'Make GST'} onPress={() => void switchType(b)} />
-              )
+              <View style={styles.actions}>
+                {canPrintInvoices ? <BizPill label="Print" onPress={() => void print(b)} /> : null}
+                {b.paid > 0 ? null : (
+                  <BizPill label={kind === 'gst' ? 'Make Non-GST' : 'Make GST'} onPress={() => void switchType(b)} />
+                )}
+              </View>
             }
           />
         )}
@@ -222,4 +262,5 @@ const styles = StyleSheet.create({
   gap: { height: spacing.sm },
   hint: { fontFamily: fonts.body, fontSize: 12, color: ui.textTertiary, marginBottom: spacing.sm },
   locked: { fontFamily: fonts.body, fontSize: 12, color: ui.textTertiary },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
 });
