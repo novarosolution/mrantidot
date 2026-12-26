@@ -124,7 +124,7 @@ const STARTER_COPY: Record<string, string> = {
   webScience4Title: 'Safe application',
   webSectorsList: 'Hospitals & clinics, Hotels & hospitality, Housing societies, IT & corporate offices, Pharmaceutical, Retail & malls, Education, Warehouses & supply chains',
   webSeoDescription: 'Book safe, eco-friendly pest control, termite, bed bug, mosquito and deep cleaning services from certified Mr Antidot experts. Upfront prices, verified technicians and guaranteed results.',
-  webSeoTitle: 'Mr Antidot — Pest Control & Hygiene Management',
+  webSeoTitle: 'MR ANTIDOT PEST CONTROL',
   webSocialFacebook: 'https://www.facebook.com/profile.php?id=61586995831762',
   webSocialInstagram: 'https://www.instagram.com/mr_antidot_india',
   webSocialLinkedin: '',
