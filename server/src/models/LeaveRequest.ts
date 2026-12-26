@@ -10,9 +10,16 @@ export interface ILeaveRequest extends Document {
   type: LeaveType;
   status: LeaveStatus;
   reason?: string;
+  /** Supporting document photo (medical certificate…). */
+  documentUrl?: string;
   adminNote?: string;
   decidedBy?: Types.ObjectId;
   decidedAt?: Date;
+  /** Who entered it: the technician (a request) or an admin (approved straight away). */
+  source?: 'technician' | 'admin';
+  /** Admin who cancelled approved leave (technicians cancel their own pending requests without one). */
+  cancelledBy?: Types.ObjectId;
+  cancelledAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,9 +43,13 @@ const leaveSchema = new Schema<ILeaveRequest>(
       index: true,
     },
     reason: { type: String, trim: true },
+    documentUrl: { type: String, trim: true, maxlength: 500 },
     adminNote: { type: String, trim: true },
     decidedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     decidedAt: { type: Date },
+    source: { type: String, enum: ['technician', 'admin'], default: 'technician' },
+    cancelledBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    cancelledAt: { type: Date },
   },
   {
     timestamps: true,
@@ -73,6 +84,7 @@ export function formatLeaveRequest(
     type: o.type,
     status: o.status,
     reason: o.reason,
+    documentUrl: o.documentUrl || undefined,
     adminNote: o.adminNote,
     decidedBy: o.decidedBy ? String(o.decidedBy) : undefined,
     decidedAt: o.decidedAt instanceof Date ? o.decidedAt.toISOString() : o.decidedAt,

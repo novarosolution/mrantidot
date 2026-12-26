@@ -47,6 +47,8 @@ async function startMemoryMongo(): Promise<string> {
     memoryServer = await MongoMemoryServer.create({
       instance: {
         dbName: 'mrantidot-v2',
+        // First start after a laptop shutdown can take longer than the 10 s default (WiredTiger recovery).
+        launchTimeout: 60_000,
         ...(dbPath ? { dbPath, storageEngine: 'wiredTiger' as const } : {}),
       },
     });

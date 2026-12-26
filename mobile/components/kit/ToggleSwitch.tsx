@@ -18,6 +18,8 @@ export function ToggleSwitch({
       hitSlop={8}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
+      // React Native Web does not turn accessibilityState into aria-checked for a switch; say it directly.
+      aria-checked={value}
       accessibilityLabel={accessibilityLabel}
     >
       {value ? (

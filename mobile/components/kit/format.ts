@@ -9,7 +9,10 @@ export function formatRupeeFull(n: number): string {
 }
 
 export function plural(n: number, word: string): string {
-  return `${n} ${n === 1 ? word : `${word}s`}`;
+  if (n === 1) return `${n} ${word}`;
+  // entry → entries (but day → days)
+  const many = /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`;
+  return `${n} ${many}`;
 }
 
 export function initials(name?: string | null): string {
@@ -26,8 +29,9 @@ export function formatDayKey(key?: string | null): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
+/** Same reference the customer sees on the website, in the app and in notifications (#A9D42F). */
 export function bookingRef(id: string): string {
-  return `#MA-${id.slice(-5).toUpperCase()}`;
+  return `#${id.slice(-6).toUpperCase()}`;
 }
 
 /**

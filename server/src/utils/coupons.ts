@@ -1,3 +1,5 @@
+import { Types } from 'mongoose';
+import { Booking } from '../models/Booking';
 import { Offer, computeOfferDiscount, isOfferCurrentlyValid } from '../models/Offer';
 import { AppError } from './AppError';
 
@@ -5,6 +7,27 @@ const FALLBACK: Record<string, number> = {
   ANTIDOT100: 100,
   FIRST50: 50,
 };
+
+/**
+ * Per-customer coupon rules: a first-booking code only on the customer's first (not cancelled) booking,
+ * a once-per-customer code only if they have no other live booking with it.
+ */
+export async function assertCouponAllowedForCustomer(code: string | undefined, customerId: Types.ObjectId | string): Promise<void> {
+  if (!code?.trim()) return;
+  const normalized = code.trim().toUpperCase();
+  const offer = await Offer.findOne({ code: normalized }).select('code firstBookingOnly oncePerCustomer').lean();
+  if (!offer) return;
+  const live = { customerId: new Types.ObjectId(String(customerId)), status: { $ne: 'cancelled' } };
+  if (offer.firstBookingOnly && (await Booking.exists(live))) {
+    throw new AppError(400, `${offer.code} is only for your first booking`);
+  }
+  if (offer.oncePerCustomer) {
+    const escaped = offer.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (await Booking.exists({ ...live, couponCode: new RegExp(`^\\s*${escaped}\\s*$`, 'i') })) {
+      throw new AppError(400, `You have already used ${offer.code}`);
+    }
+  }
+}
 
 export async function couponValue(code: string | undefined, orderAmount: number): Promise<number> {
   if (!code?.trim()) return 0;

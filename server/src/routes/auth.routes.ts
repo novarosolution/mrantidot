@@ -2,14 +2,15 @@ import '../types/express';
 import { Router } from 'express';
 import { body, validationResult } from 'express-validator';
 import bcrypt from 'bcryptjs';
-import { User, sanitizeUser } from '../models/User';
+import { User, sanitizeUser, type IUser } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { signToken } from '../utils/token';
 import { ensureDefaultPaymentMethods } from '../utils/ensurePaymentMethods';
-import { normalizePhone, phoneLookupVariants } from '../utils/phone';
+import { isTenDigitMobile, normalizePhone, phoneLookupVariants } from '../utils/phone';
 import { normalizeLoginEmail } from '../utils/email';
 import {
   findEnvAdminForLogin,
+  getAdminConfig,
   isAcceptedAdminPassword,
   isEnvAdminIdentifier,
   isLegacyAdminIdentifier,
@@ -62,6 +63,16 @@ async function findUserForLogin(identifier: string) {
   }).select('+passwordHash');
 }
 
+/**
+ * Signed-in user payload (login and /me). Admins also get `isPrimaryAdmin` — the env-configured
+ * account, the only one that may manage other admin accounts.
+ */
+function sessionUser(user: IUser): Record<string, unknown> {
+  const json = sanitizeUser(user);
+  if (user.role === 'admin') json.isPrimaryAdmin = normalizePhone(user.phone) === getAdminConfig().phone;
+  return json;
+}
+
 function runValidation(
   req: Parameters<typeof validationResult>[0],
   res: { status: (code: number) => { json: (body: object) => void } },
@@ -77,10 +88,15 @@ function runValidation(
 
 authRouter.post(
   '/register',
-  body('name').trim().notEmpty().withMessage('Name is required'),
-  body('phone').trim().notEmpty().withMessage('Phone is required'),
+  body('name').trim().notEmpty().withMessage('Name is required').isLength({ max: 80 }).withMessage('Name is too long'),
+  body('phone')
+    .trim()
+    .notEmpty()
+    .withMessage('Phone is required')
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   body('email').isEmail().withMessage('Valid email is required'),
-  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+  body('password').isLength({ min: 8, max: 72 }).withMessage('Password must be 8 to 72 characters'),
   body('city').optional().trim(),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
@@ -122,9 +138,9 @@ authRouter.post(
 
 authRouter.post(
   '/login',
-  body('identifier').trim().notEmpty().withMessage('Identifier is required'),
+  body('identifier').trim().notEmpty().withMessage('Identifier is required').isLength({ max: 120 }).withMessage('Identifier is too long'),
   body('password')
-    .custom((value) => typeof value === 'string' && value.trim().length > 0)
+    .custom((value) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 72)
     .withMessage('Password is required'),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
@@ -189,13 +205,18 @@ authRouter.post(
     if (!publicUser) {
       throw new AppError(401, 'Invalid credentials');
     }
-    res.json({ token, user: sanitizeUser(publicUser) });
+    res.json({ token, user: sessionUser(publicUser) });
   }),
 );
 
 authRouter.post(
   '/otp/send',
-  body('phone').trim().notEmpty().withMessage('Phone is required'),
+  body('phone')
+    .trim()
+    .notEmpty()
+    .withMessage('Phone is required')
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (_req, res) => {
     if (process.env.NODE_ENV === 'production') {
@@ -207,7 +228,12 @@ authRouter.post(
 
 authRouter.post(
   '/otp/verify',
-  body('phone').trim().notEmpty().withMessage('Phone is required'),
+  body('phone')
+    .trim()
+    .notEmpty()
+    .withMessage('Phone is required')
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   body('code').trim().notEmpty().withMessage('Code is required'),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
@@ -255,7 +281,7 @@ authRouter.get(
     if (!user) {
       throw new AppError(401, 'User not found');
     }
-    res.json({ user: sanitizeUser(user) });
+    res.json({ user: sessionUser(user) });
   }),
 );
 
@@ -265,7 +291,12 @@ authRouter.patch(
   body('name').optional().trim().notEmpty(),
   body('email').optional().isEmail().normalizeEmail(),
   body('city').optional().trim(),
-  body('phone').optional().trim().notEmpty(),
+  body('phone')
+    .optional()
+    .trim()
+    .notEmpty()
+    .custom((value) => isTenDigitMobile(String(value)))
+    .withMessage('Enter a valid 10-digit mobile number'),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     const updates: Record<string, string> = {};
@@ -304,6 +335,26 @@ authRouter.patch(
       throw new AppError(404, 'User not found');
     }
 
-    res.json({ user: sanitizeUser(user) });
+    res.json({ user: sessionUser(user) });
+  }),
+);
+
+/** Signed-in user changes their own password (current password required). */
+authRouter.post(
+  '/me/password',
+  requireAuth,
+  body('currentPassword').isString().notEmpty().isLength({ max: 72 }).withMessage('Enter your current password'),
+  body('newPassword').isString().isLength({ min: 8, max: 72 }).withMessage('New password must be 8 to 72 characters'),
+  (req, res, next) => runValidation(req, res, next),
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user!.id).select('+passwordHash');
+    if (!user) throw new AppError(404, 'User not found');
+    const ok = await bcrypt.compare(String(req.body.currentPassword), user.passwordHash);
+    if (!ok) throw new AppError(400, 'Current password is wrong');
+    const next = String(req.body.newPassword).trim();
+    if (next.length < 8) throw new AppError(400, 'New password must be at least 8 characters');
+    user.passwordHash = await bcrypt.hash(next, 12);
+    await user.save();
+    res.json({ ok: true });
   }),
 );

@@ -10,6 +10,11 @@ export function normalizePhone(input: string): string {
   return digits;
 }
 
+/** Indian mobile after normalizePhone: exactly 10 digits. */
+export function isTenDigitMobile(input: string): boolean {
+  return /^[0-9]{10}$/.test(normalizePhone(input));
+}
+
 /** All plausible stored phone values for a login identifier (handles legacy formats). */
 export function phoneLookupVariants(input: string): string[] {
   const digits = input.replace(/\D/g, '');

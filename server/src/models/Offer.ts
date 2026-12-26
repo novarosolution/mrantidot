@@ -12,6 +12,10 @@ export interface IOffer extends Document {
   maxUses?: number;
   useCount: number;
   minOrderAmount?: number;
+  /** Only a customer's first booking (cancelled ones don't count) may use it. */
+  firstBookingOnly?: boolean;
+  /** Each customer may use it on one booking (cancelled ones don't count). */
+  oncePerCustomer?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +31,8 @@ const offerSchema = new Schema<IOffer>(
     maxUses: { type: Number, min: 1 },
     useCount: { type: Number, default: 0, min: 0 },
     minOrderAmount: { type: Number, min: 0 },
+    firstBookingOnly: { type: Boolean, default: false },
+    oncePerCustomer: { type: Boolean, default: false },
   },
   {
     timestamps: true,

@@ -36,20 +36,26 @@ addressesRouter.post(
   body('label').trim().notEmpty(),
   body('line1').trim().notEmpty(),
   body('city').trim().notEmpty(),
-  body('pincode').optional().trim(),
+  body('pincode')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Pincode must be 6 digits'),
   body('isDefault').optional().isBoolean(),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
     if (req.body.isDefault) {
       await SavedAddress.updateMany({ customerId: req.user!.id }, { isDefault: false });
     }
+    // The first address a customer saves becomes their default, so checkout picks it.
+    const hasDefault = await SavedAddress.exists({ customerId: req.user!.id, isDefault: true });
     const address = await SavedAddress.create({
       customerId: req.user!.id,
       label: req.body.label,
       line1: req.body.line1,
       city: req.body.city,
       pincode: req.body.pincode,
-      isDefault: req.body.isDefault ?? false,
+      isDefault: req.body.isDefault ?? !hasDefault,
     });
     res.status(201).json({ address: address.toJSON() });
   }),
@@ -61,7 +67,11 @@ addressesRouter.patch(
   body('label').optional().trim().notEmpty(),
   body('line1').optional().trim().notEmpty(),
   body('city').optional().trim().notEmpty(),
-  body('pincode').optional().trim(),
+  body('pincode')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Pincode must be 6 digits'),
   body('isDefault').optional().isBoolean(),
   (req, res, next) => runValidation(req, res, next),
   asyncHandler(async (req, res) => {
@@ -95,6 +105,11 @@ addressesRouter.delete(
   asyncHandler(async (req, res) => {
     const address = await SavedAddress.findOneAndDelete({ _id: req.params.id, customerId: req.user!.id });
     if (!address) throw new AppError(404, 'Address not found');
+    // Deleting the default hands it to the newest address left.
+    if (address.isDefault) {
+      const next = await SavedAddress.findOne({ customerId: req.user!.id }).sort({ createdAt: -1 });
+      if (next) await SavedAddress.updateOne({ _id: next._id }, { isDefault: true });
+    }
     res.json({ ok: true });
   }),
 );
